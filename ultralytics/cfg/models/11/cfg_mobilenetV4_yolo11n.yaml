@@ -1,0 +1,36 @@
+# YOLO11 with MobileNetV4
+nc: 80 # 类别数
+
+backbone:
+  # [from, number, module, args]
+  - [-1, 1, MobileNetV4_Stage1, [64]]  # Layer 0 (P3, stride 8, out_channels 96)
+  - [-1, 1, MobileNetV4_Stage2, [128]]  # Layer 1 (P4, stride 16, out_channels 96)
+  - [-1, 1, MobileNetV4_Stage3, [512]] # Layer 2 (P5, stride 32, out_channels 128)
+  - [-1, 1, SPPF, [512, 5]] # 3
+  - [-1, 1, C2PSA, [512]] # 4
+
+head:
+  # --- P5 Branch ---
+  - [-1, 1, Conv, [256, 1, 1]]                 # Layer 5 (输入为 Layer 2)
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']] # Layer 6
+  - [[-1, 1], 1, Concat, [1]]                  # Layer 7: 融合 Layer 1 (P4)
+  - [-1, 2, C3k2, [256, False]]                # Layer 8
+
+  # --- P3 Branch ---
+  - [-1, 1, Conv, [128, 1, 1]]                 # Layer 9
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']] # Layer 10
+  - [[-1, 0,], 1, Concat, [1]]                  # Layer 11: 融合 Layer 0 (P3)
+  - [-1, 2, C3k2, [128, False]]                # Layer 12 (P3 Head 特征)
+
+  # --- Downsample P4 ---
+  - [-1, 1, Conv, [128, 3, 2]]                # Layer 13
+  - [[-1,1, 8,], 1, Concat, [1]]                  # Layer 14: 融合 Layer 8
+  - [-1, 2, C3k2, [256, False]]                # Layer 15 (P4 Head 特征)
+
+  # --- Downsample P5 ---
+  - [-1, 1, Conv, [256, 3, 2]]                # Layer 16
+  - [[-1, 5], 1, Concat, [1]]                  # Layer 17: 融合 Layer 3
+  - [-1, 2, C3k2, [512, False]]                # Layer 18 (P5 Head 特征)
+
+  # --- Detect Head ---
+  - [[12, 15, 18], 1, Detect, [nc]]

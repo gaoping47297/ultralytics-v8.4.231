@@ -78,6 +78,9 @@ from ultralytics.nn.modules import (
     YOLOESegment,
     YOLOESegment26,
     v10Detect,
+    #---------- other conv modules ----------
+    SPDConv,
+    CoordAtt,
 )
 from ultralytics.utils import (
     DEFAULT_CFG_DICT,
@@ -2126,6 +2129,8 @@ def parse_model(d, ch, verbose=True):
             SCDown,
             C2fCIB,
             A2C2f,
+            #------ other conv modules-------
+            SPDConv,
         }
     )
     repeat_modules = frozenset(  # modules with 'repeat' arguments
@@ -2204,6 +2209,10 @@ def parse_model(d, ch, verbose=True):
             args = [ch[f]]
         elif m is Concat:
             c2 = sum(ch[x] for x in f)
+        elif m is CoordAtt:
+            args = [ ch[f], *args]  # -> CoordAtt(c1, reduction=...)
+
+
         elif m in frozenset(
             {
                 Detect,

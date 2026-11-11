@@ -107,6 +107,14 @@ from .transformer import (
     TransformerLayer,
 )
 
+from .conv_other import (
+    SPDConv,
+    CoordAtt,
+)
+
+
+
+
 __all__ = (
     "AIFI",
     "C1",
@@ -190,4 +198,7 @@ __all__ = (
     "YOLOESegment",
     "YOLOESegment26",
     "v10Detect",
+    #---------- other conv modules ----------
+    "SPDConv",
+    "CoordAtt",
 )
