@@ -1,0 +1,43 @@
+# Fire/smoke V2 layout with labels_norm62 (auto-normalized per analysis doc §6.2).
+# Images are symlinked from datasets_fire_smoke_mergeBoxV2; original labels/ untouched.
+# See: datasets_fire_smoke_mergeBoxV2/README_labels_norm62.md
+
+path: ../datasets_fire_smoke_mergeBoxV2_norm62
+
+train:
+  - D-Fire_FASSD-CV/train/images
+  - D-Fire_FASSD-CV_merged/train/images
+  - fire_dataset_1020/train/images
+  - fire_dataset_1020_merged/train/images
+  - car_fire_1014_1013_archive/train/images
+  - car_fire_1014_1013_archive_merged/train/images
+  - fire_dataset_1022/train/images
+  - fire_dataset_1022_merged/train/images
+  - Normal_Images/train/images
+  - Normal_Images_merged/train/images
+  - fire_video_1026_output/train/images
+  - fire_video_1026_output_merged/train/images
+  - fire_smoke_batch_1234567/train/images
+  - fire_smoke_batch_1234567_merged960/train/images
+
+val:
+  - D-Fire_FASSD-CV/val/images
+  - D-Fire_FASSD-CV_merged/val/images
+  - fire_dataset_1020/val/images
+  - fire_dataset_1020_merged/val/images
+  - car_fire_1014_1013_archive/val/images
+  - car_fire_1014_1013_archive_merged/val/images
+  - fire_dataset_1022/val/images
+  - fire_dataset_1022_merged/val/images
+  - Normal_Images/val/images
+  - Normal_Images_merged/val/images
+  - fire_video_1026_output/val/images
+  - fire_video_1026_output_merged/val/images
+  - fire_smoke_batch_1234567/val/images
+  - fire_smoke_batch_1234567_merged960/val/images
+
+test:
+
+names:
+  0: fire
+  1: smoke
