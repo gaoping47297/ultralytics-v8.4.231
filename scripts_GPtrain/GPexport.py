@@ -17,39 +17,39 @@ def export_onnx(weight,imgsz,name,batch):
 
 
 # 将模型导出为 TensorRT 格式
-def export_onnx(weight,imgsz,name,batch):
-
-    model=YOLO(weight)
-    model.export(
-        format="engine",
-        imgsz=imgsz,
-        quantize=16,  # 16:FP16； 8：INT8，需要校准指定参数： fraction
-        dynamic=False, # True时，引擎接受1~batch的批次大小，32像素~imgsz*2的图像尺寸；旧GPU的最小值会更高
-    )   simplify=True,  #使用onnxslim简化模型图，提升性能和兼容
-
-
-
-    import tensorrt as trt
-
-    # 创建 TensorRT 构建器和网络定义
-    builder = trt.Builder(trt.Logger(trt.Logger.WARNING))
-    network = builder.create_network()
-
-    # 解析 ONNX 模型
-    parser = trt.OnnxParser(network, trt.Logger(trt.Logger.WARNING))
-    with open(onnx_file, 'rb') as f:
-        parser.parse(f.read())
-
-    # 配置构建器参数
-    builder.max_batch_size = 1
-    builder.max_workspace_size = 1 << 30  # 1GB
-
-    # 构建 TensorRT 引擎
-    engine = builder.build_cuda_engine(network)
-
-    # 将引擎保存到文件
-    with open(engine_file, 'wb') as f:
-        f.write(engine.serialize())
+# def export_trt(weight,imgsz,name,batch):
+#
+#     model=YOLO(weight)
+#     model.export(
+#         format="engine",
+#         imgsz=imgsz,
+#         quantize=16,  # 16:FP16； 8：INT8，需要校准指定参数： fraction
+#         dynamic=False, # True时，引擎接受1~batch的批次大小，32像素~imgsz*2的图像尺寸；旧GPU的最小值会更高
+#     )   simplify=True,  #使用onnxslim简化模型图，提升性能和兼容
+#
+#
+#
+#     import tensorrt as trt
+#
+#     # 创建 TensorRT 构建器和网络定义
+#     builder = trt.Builder(trt.Logger(trt.Logger.WARNING))
+#     network = builder.create_network()
+#
+#     # 解析 ONNX 模型
+#     parser = trt.OnnxParser(network, trt.Logger(trt.Logger.WARNING))
+#     with open(onnx_file, 'rb') as f:
+#         parser.parse(f.read())
+#
+#     # 配置构建器参数
+#     builder.max_batch_size = 1
+#     builder.max_workspace_size = 1 << 30  # 1GB
+#
+#     # 构建 TensorRT 引擎
+#     engine = builder.build_cuda_engine(network)
+#
+#     # 将引擎保存到文件
+#     with open(engine_file, 'wb') as f:
+#         f.write(engine.serialize())
 
 
 
