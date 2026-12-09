@@ -215,3 +215,9 @@ fuzz-models/
 # Local dataset configs (keep on disk, do not track)
 ultralytics/cfg/datasets/data_*.yaml
 ultralytics/cfg/datasets/val_*.yaml
+ultralytics/cfg/datasets/valdata*.yaml
+ultralytics/cfg/datasets/*Data*.yaml
+ultralytics/cfg/datasets/[0-9]*data*.yaml
+ultralytics/cfg/datasets/[0-9]*Data*.yaml
+ultralytics/cfg/datasets/[0-9]*val_*.yaml
+ultralytics/cfg/datasets/[0-9]*valdata*.yaml
