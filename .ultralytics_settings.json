@@ -1,0 +1,19 @@
+{
+  "settings_version": "0.0.8",
+  "datasets_dir": "/home/gaoping/0workspace/01project/CSY2681(2526\u4e8c\u671f)/project_fire_smoke/datasets",
+  "weights_dir": "/home/gaoping/0workspace/01project/CSY2681(2526\u4e8c\u671f)/project_fire_smoke/ultralytics-8.4.208/weights",
+  "runs_dir": "/home/gaoping/0workspace/01project/CSY2681(2526\u4e8c\u671f)/project_fire_smoke/ultralytics-8.4.208/runs",
+  "uuid": "9a4e9d4cef40ddfcd573c61fec871891fdfa3f58ba4fad0b8b8cece10c507324",
+  "sync": true,
+  "api_key": "",
+  "openai_api_key": "",
+  "clearml": true,
+  "comet": true,
+  "dvc": true,
+  "mlflow": true,
+  "raytune": true,
+  "tensorboard": false,
+  "wandb": false,
+  "vscode_msg": true,
+  "openvino_msg": true
+}

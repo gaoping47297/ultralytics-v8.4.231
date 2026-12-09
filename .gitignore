@@ -211,4 +211,7 @@ fuzz-models/
 
 
 # Local training scripts
-GPtrain*.py
+/GPtrain*.py
+/GPval.py
+/GPpredict*.py
+/GPexport*.py
