@@ -1,4 +1,5 @@
 ---
+title: Object Detection Datasets for YOLO
 comments: true
 description: Learn the Ultralytics YOLO and NDJSON object detection dataset formats, browse supported datasets such as COCO and VisDrone, and convert COCO labels to YOLO.
 keywords: Ultralytics, YOLO, object detection datasets, dataset formats, COCO, dataset conversion, training datasets
@@ -44,7 +45,7 @@ Each of `train`, `val`, and `test` accepts a directory, an image file, a list of
 
 (Optional) `colors` gives each class a display color as a quoted `"#rrggbb"` string indexed by class id, e.g. `colors: ["#042aff", "#ff0000"]`. Trained and exported models keep these colors for their predictions; classes without one use the default [palette](../../reference/utils/plotting.md#ultralytics.utils.plotting.Colors). An NDJSON dataset record can carry the same `colors` field.
 
-Labels for this format should be exported to YOLO format with one `*.txt` file per image. If there are no objects in an image, no `*.txt` file is required. The `*.txt` file should be formatted with one row per object in `class x_center y_center width height` format. [Bounding box](https://www.ultralytics.com/glossary/bounding-box) coordinates must be in **normalized xywh** format (from 0 to 1). If your boxes are in pixels, you should divide `x_center` and `width` by image width, and `y_center` and `height` by image height. Class numbers should be zero-indexed (start with 0).
+Labels for this format should be exported to YOLO format with one `*.txt` file per image. If there are no objects in an image, no `*.txt` file is required. The `*.txt` file should be formatted with one row per object in `class x_center y_center width height` format. [Bounding box](https://www.ultralytics.com/glossary/bounding-box) coordinates must be in **normalized xywh** format (from 0 to 1). If your boxes are in pixels, you should divide `x_center` and `width` by image width, and `y_center` and `height` by image height. Coordinates refer to the image as viewers display it, with its EXIF orientation applied, which is how Ultralytics reads every image. Class numbers should be zero-indexed (start with 0).
 
 <p align="center"><img width="750" src="https://cdn.ul.run/i/19e1e6d0c5d85a19d97d5f3f731cdf83.avif" alt="YOLO labeled image with bounding boxes on persons and tie"></p>
 
@@ -301,7 +302,7 @@ Here is a list of the supported datasets and a brief description for each. Most 
 
 - [African-wildlife](african-wildlife.md): A dataset featuring images of African wildlife, including buffalo, elephant, rhino, and zebra.
 - [Argoverse](argoverse.md): The Argoverse-HD 2D detection dataset of 54,446 urban autonomous-driving images across 8 road-object classes.
-- [Brain-tumor](brain-tumor.md): A dataset for detecting brain tumors in MRI or CT scan images, labeled for tumor presence and location.
+- [Brain-tumor](brain-tumor.md): A dataset for detecting brain tumors in brain MRI images, labeled with tumor bounding boxes in a single class.
 - [COCO](coco.md): Common Objects in Context (COCO) is a large-scale object detection, segmentation, and captioning dataset with 80 object categories.
 - [COCO8](coco8.md): A smaller subset of the first 8 images from COCO train2017, 4 for training and 4 for validation, suitable for quick tests.
 - [COCO8-Grayscale](coco8-grayscale.md): A grayscale version of COCO8 created by converting RGB to grayscale, useful for single-channel model evaluation.
@@ -322,6 +323,7 @@ Here is a list of the supported datasets and a brief description for each. Most 
 - [Roboflow 100](roboflow-100.md): A diverse object detection benchmark with 100 datasets spanning seven imagery domains for comprehensive model evaluation.
 - [Signature](signature.md): A dataset featuring images of various documents with annotated signatures, supporting document verification and fraud detection research.
 - [SKU-110K](sku-110k.md): A dataset featuring dense object detection in retail environments with over 11K images and 1.7 million bounding boxes.
+- [Songdo Vision](songdo-vision.md): A dataset of 5,419 4K bird's-eye-view drone images with 274,190 vehicle boxes in 4 classes for high-altitude traffic monitoring.
 - [TT100K](tt100k.md): The Tsinghua-Tencent 100K (TT100K) traffic sign dataset with 16,817 street-view images across 221 sign categories for detection and classification.
 - [Ultralytics Benchmark](ultralytics-benchmark.md): A first-party benchmark suite of 37 curated detection datasets across medical, aerial, industrial, retail, and other domains, with a fixed protocol for measuring real-world model generalization.
 - [VisDrone](visdrone.md): A dataset containing object detection and multi-object tracking data from drone-captured imagery with over 10K images and video sequences.
@@ -418,3 +420,7 @@ To start training a YOLO26 model, ensure your dataset is formatted correctly and
 ### Where can I find practical examples of using Ultralytics YOLO for object detection?
 
 Ultralytics provides many examples and practical guides for using YOLO in diverse applications. Visit the [Ultralytics Blog](https://www.ultralytics.com/blog) for case studies, detailed tutorials, and community stories covering object detection, segmentation, and more. For specific examples, check the [Predict mode](../../modes/predict.md) page in the documentation.
+
+### Can I use these detection datasets in a commercial product?
+
+Commercial use depends on the dataset. Check the dataset's documentation and the original source for applicable terms. If the terms are unclear, ask the dataset provider before commercial use. The dataset's terms are separate from the license of the Ultralytics YOLO models you train on it, which are AGPL-3.0 by default. If you use those models in a project you keep closed-source, you need an Ultralytics Enterprise License. This applies unless you hold rights to use Ultralytics YOLO under a separate agreement with Ultralytics or one of its authorized licensees. The AGPL-3.0 route means open-sourcing your entire project under AGPL-3.0. The [license checker for detection models](https://www.ultralytics.com/license#license-qualification-survey) recommends a license for your use case in a few questions.

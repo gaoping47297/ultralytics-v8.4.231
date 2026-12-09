@@ -37,7 +37,7 @@ YOLO26 Classify models pretrained on the [ImageNet](../datasets/classify/imagene
 {% include "macros/yolo-cls-perf.md" %}
 
 - **acc** values are model accuracies on the [ImageNet](https://www.image-net.org/) dataset validation set. <br>Reproduce with `yolo classify val data=path/to/ImageNet device=0`
-- **Speed** averaged over ImageNet val images with ONNX on CPU and TensorRT10 on an NVIDIA T4 GPU. <br>Reproduce with `yolo classify val data=path/to/ImageNet batch=1 device=0|cpu`
+- **Speed** averaged over ImageNet val images with ONNX on CPU and TensorRT10 on an NVIDIA T4 GPU.
 - **Params** and **FLOPs** values are for the fused model after `model.fuse()`, which merges Conv and BatchNorm layers. Pretrained checkpoints retain the full training architecture and may show higher counts.
 
 See the [unreleased YOLO27 preview](../models/yolo27.md#performance-metrics) for preliminary classification speed and model sizes.
@@ -359,3 +359,7 @@ You can export a trained YOLO26 model to various formats using Python or CLI com
         ```
 
 For detailed export options, refer to the [Export](../modes/export.md) page.
+
+### Can I use a YOLO26 classifier in a commercial application?
+
+Yes, with the right license. YOLO26 classification models are available under AGPL-3.0 and the Ultralytics Enterprise License, and classifiers you train on your own data are AGPL-3.0 by default. If you use a classifier in a commercial application or an internal tool and keep the project closed-source, you need an Ultralytics Enterprise License. This applies unless you hold rights to use Ultralytics YOLO under a separate agreement with Ultralytics or one of its authorized licensees. The AGPL-3.0 route means open-sourcing your entire project under AGPL-3.0. The [license checker for image classification](https://www.ultralytics.com/license#license-qualification-survey) recommends a license for your use case in a few questions.

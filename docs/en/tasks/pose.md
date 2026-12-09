@@ -37,7 +37,7 @@ YOLO26 Pose models pretrained on the [COCO keypoints](https://platform.ultralyti
 {% include "macros/yolo-pose-perf.md" %}
 
 - **mAP<sup>val</sup>** values are for single-model single-scale on [COCO Keypoints val2017](https://cocodataset.org/) dataset. <br>Reproduce with `yolo pose val data=coco-pose.yaml device=0 nms=False`
-- **Speed** averaged over COCO val images with ONNX on CPU and TensorRT10 on an NVIDIA T4 GPU. <br>Reproduce with `yolo pose val data=coco-pose.yaml batch=1 device=0|cpu nms=False`
+- **Speed** averaged over COCO val images with ONNX on CPU and TensorRT10 on an NVIDIA T4 GPU.
 - **Params** and **FLOPs** values are for fused models after Conv/BatchNorm folding and removal of the unused detection branch. Pretrained checkpoints retain the full training architecture and may show higher counts.
 
 See the [unreleased YOLO27 preview](../models/yolo27.md#performance-metrics) for preliminary COCO keypoint results.
@@ -314,3 +314,7 @@ Refer to the [Export Section](#export) for more details. Exported models can be 
 ### What are the available Ultralytics YOLO26-pose models and their performance metrics?
 
 Ultralytics YOLO26 offers various pretrained pose models such as YOLO26n-pose, YOLO26s-pose, YOLO26m-pose, among others. These models differ in size, accuracy (mAP), and speed. For the complete list with COCO keypoint mAP, speed, parameters, and FLOPs per model, see the [Models](#models) section.
+
+### Can I use YOLO26-pose in a commercial fitness app?
+
+Yes, with the right license. If your app uses [YOLO26-pose keypoints](#predict) to track body movements and you keep the project closed-source, you need an Ultralytics Enterprise License. This applies unless you hold rights to use Ultralytics YOLO under a separate agreement with Ultralytics or one of its authorized licensees. The AGPL-3.0 route means open-sourcing your entire project under AGPL-3.0. The [license checker for pose estimation apps](https://www.ultralytics.com/license#license-qualification-survey) recommends a license for your use case in a few questions.

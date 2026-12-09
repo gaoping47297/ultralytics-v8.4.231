@@ -1,7 +1,7 @@
 ---
 comments: true
-description: Train Ultralytics YOLO26 models with Python or the CLI, covering training arguments, augmentation, multi-GPU, Apple MPS, Ascend NPU, resume, and logging.
-keywords: Ultralytics, YOLO26, model training, deep learning, object detection, GPU training, AMD ROCm, Huawei Ascend NPU, data augmentation, hyperparameter tuning, model performance, Apple silicon training
+description: Train Ultralytics YOLO26 models with Python or the CLI, covering training arguments, augmentation, multi-GPU, Apple MPS, Ascend NPU, resume, continuing after early stopping, logging, and where weights and results are saved.
+keywords: Ultralytics, YOLO26, model training, deep learning, object detection, GPU training, AMD ROCm, Huawei Ascend NPU, data augmentation, hyperparameter tuning, model performance, Apple silicon training, resume training, early stopping, patience, best.pt, last.pt, results.csv, runs directory, save directory
 ---
 
 # Model Training with Ultralytics YOLO
@@ -136,9 +136,11 @@ Multi-GPU training makes better use of available hardware by [distributing the t
     python -m torch.distributed.run --nproc_per_node 2 your_training_script.py
     ```
 
+Multi-GPU training uses the GPUs of one machine. Training across several machines (multi-node DDP) is not supported: the trainer sizes the distributed process group from the GPUs listed in `device` on each machine, so a `torch.distributed.run --nnodes 2` launch fails. The multi-machine commands in the [YOLOv5 Multi-GPU tutorial](../yolov5/tutorials/multi-gpu-training.md) apply to the YOLOv5 repository only.
+
 AMD GPU training uses a PyTorch ROCm build with the standard `device=0` or `device=cuda:0` syntax. See the [AMD integration guide](../integrations/amd.md) for ROCm installation, multi-GPU training, AMP notes, and [MIGraphX inference](../integrations/amd.md#export-and-inference-with-migraphx) of exported models.
 
-Intel GPU training uses `device=xpu:0`, or multiple XPU IDs with a PyTorch build that provides XCCL.
+Intel GPU training uses `device=xpu:0`, or multiple XPU IDs with a PyTorch build that provides XCCL. To run trained models on Intel CPUs, GPUs, and NPUs, export them to [OpenVINO](../integrations/openvino.md); the [inference devices table](predict.md#inference-devices) lists the `device` names per format.
 
 ### Huawei Ascend NPU Training
 
@@ -245,7 +247,7 @@ To train on Apple silicon, specify `mps` as your device when starting training, 
 
 ### Resuming Interrupted Trainings
 
-Resuming training from a saved checkpoint is useful when a run was interrupted unexpectedly, or when you want to continue training a model with new data or for more epochs.
+Resuming training from a saved checkpoint continues a run that was interrupted before it finished, such as by a crash, a closed session, or a preempted cloud GPU.
 
 When training is resumed, Ultralytics YOLO loads the weights from the last saved model and also restores the optimizer state, [learning rate](https://www.ultralytics.com/glossary/learning-rate) scheduler, epoch number, and dataset. Training then continues from where it stopped. Pass an explicit `data=` alongside `resume` to continue on a different dataset instead of the checkpoint's.
 
@@ -276,7 +278,80 @@ To resume an interrupted training run in Python or on the command line:
 
 By setting `resume=True`, the `train` function will continue training from where it left off, using the state stored in the `path/to/last.pt` file. If the `resume` argument is omitted or set to `False`, the `train` function will start a new training session. A run that streams to [Ultralytics Platform](../platform/train/cloud-training.md#resume-remote-training) continues the same Platform model when resumed.
 
-Remember that checkpoints are saved at the end of every epoch by default, or at fixed intervals using the `save_period` argument, so you must complete at least 1 epoch to resume a training run.
+With the default `save=True`, `last.pt` is written at the end of every epoch, so a run must complete at least 1 epoch before it can be resumed.
+
+#### Continue Training After Early Stopping
+
+A run that [`patience`](../usage/cfg.md#train-settings) stopped early, with `EarlyStopping: Training stopped early as no improvement observed in last N epochs` in the log, is finished, not interrupted. Like any finished run, its `last.pt` no longer holds the optimizer state, so `resume=True` can't continue it: it logs `model '.../last.pt' is not a resumable training checkpoint` and starts a new training instead, from those weights, with default values for most arguments you don't pass, such as `epochs=100` and, for a detection model, `data=coco8.yaml` (the checkpoint's `imgsz` and `single_cls` carry over). Resume also keeps the checkpoint's `epochs`, so passing a new `epochs` can't extend a run past its original target.
+
+To keep training a finished model, start a new run from its `best.pt` with the epochs you want and a higher `patience`, or `patience=0` to turn early stopping off:
+
+!!! example "Continue Training After Early Stopping"
+
+    === "Python"
+
+        ```python
+        from ultralytics import YOLO
+
+        # Start a new run from the best weights of the finished run
+        model = YOLO("path/to/best.pt")
+        results = model.train(data="coco8.yaml", epochs=100, patience=0)
+        ```
+
+    === "CLI"
+
+        ```bash
+        # Start a new run from the best weights of the finished run
+        yolo train model=path/to/best.pt data=coco8.yaml epochs=100 patience=0
+        ```
+
+The new run counts epochs from 1 and starts a fresh learning-rate schedule, saving to its own folder.
+
+## Where Training Results Are Saved
+
+Each training run writes its weights, metrics and plots to its own folder, `runs/<task>/<name>`: the first detection run saves to `runs/detect/train`. By default a new run never overwrites an earlier one; the next goes to `train-2`, then `train-3`. The log prints the folder when training starts (`Logging results to ...`), and in Python `model.trainer.save_dir` holds it after `model.train()`.
+
+A detection run writes:
+
+| Path                                           | Contents                                                                                                          |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `weights/best.pt`                              | Checkpoint with the best validation fitness; use it to validate, predict and [export](export.md)                  |
+| `weights/last.pt`                              | Checkpoint from the latest epoch; an interrupted run [resumes](#resuming-interrupted-trainings) from it           |
+| `weights/epoch<N>.pt`                          | Extra checkpoints every `save_period` epochs, written only when `save_period` is set; `N` counts epochs from 0    |
+| `args.yaml`                                    | Every argument the run used                                                                                       |
+| `results.csv`                                  | One row per epoch: training and validation losses, precision, recall, mAP50, mAP50-95 and learning rates          |
+| `results.png`                                  | The loss and metric columns of `results.csv` plotted per epoch                                                    |
+| `labels.jpg`                                   | Class counts and box size and position histograms of the training labels                                          |
+| `train_batch*.jpg`                             | The first three training batches, augmented, with their labels drawn, plus three more when `close_mosaic` starts  |
+| `val_batch*_labels.jpg`, `val_batch*_pred.jpg` | Labels and predictions on validation images                                                                       |
+| `confusion_matrix*.png`, `*_curve.png`         | Confusion matrices and precision, recall, F1 and precision-recall curves from the final validation with `best.pt` |
+
+Other tasks write the same weights, `args.yaml` and `results.csv`, with their own metric columns and plots: segmentation adds `Mask*_curve.png`, and classification writes no `labels.jpg` or curves. `plots=False` skips the images and plots. Validation and prediction runs follow the same folder rule under their own names, such as `runs/detect/val` and `runs/detect/predict`.
+
+To save somewhere else, set these [arguments](../usage/cfg.md#logging-checkpoints-and-plotting-settings):
+
+- **`name`** names the run folder: `name="exp"` saves to `runs/detect/exp`.
+- **`project`** adds a folder above it. A relative path stays under `runs/<task>`, so `project="my_project"` saves to `runs/detect/my_project/exp`; an absolute path such as `/data/experiments` is used as-is and saves to `/data/experiments/exp`.
+- **`exist_ok=True`** reuses an existing folder of the same name instead of creating `exp-2`, replacing its weights and `results.csv`.
+- The **`runs_dir`** [setting](../usage/settings.md#settings-reference) moves `runs` itself, for example `yolo settings runs_dir=/data/runs`. Its default is set when the settings file is first created: `runs` in the current working directory, or that repository's `runs` folder when the installed package sits inside a git repository (a clone, an editable install, or a virtual environment inside your project). `yolo settings` shows the value in use.
+
+!!! example "Choose the Run Folder"
+
+    === "Python"
+
+        ```python
+        from ultralytics import YOLO
+
+        model = YOLO("yolo26n.pt")
+        model.train(data="coco8.yaml", epochs=100, imgsz=640, project="my_project", name="exp")
+        print(model.trainer.save_dir)  # full path ending in runs/detect/my_project/exp
+        ```
+
+    === "CLI"
+
+        ```bash
+        yolo train model=yolo26n.pt data=coco8.yaml epochs=100 imgsz=640 project=my_project name=exp # saves to runs/detect/my_project/exp
+        ```
 
 ## Train Settings
 
@@ -368,17 +443,17 @@ After running this script, you will need to sign in to your ClearML account on t
 
 ### TensorBoard
 
-[TensorBoard](https://www.tensorflow.org/tensorboard) is a visualization toolkit for [TensorFlow](https://www.ultralytics.com/glossary/tensorflow). It allows you to visualize your TensorFlow graph, plot quantitative metrics about the execution of your graph, and show additional data like images that pass through it.
+[TensorBoard](https://www.tensorflow.org/tensorboard) is a visualization toolkit for [TensorFlow](https://www.ultralytics.com/glossary/tensorflow).
 
 To use TensorBoard in [Google Colab](https://colab.research.google.com/github/ultralytics/ultralytics/blob/main/examples/tutorial.ipynb):
 
 !!! example
 
-    === "CLI"
+    === "Python"
 
-        ```bash
+        ```python
         %load_ext tensorboard
-        tensorboard --logdir ultralytics/runs # replace with 'runs' directory
+        %tensorboard --logdir runs
         ```
 
 To use TensorBoard locally, run the command below and view results at `localhost:6006`.
@@ -388,7 +463,7 @@ To use TensorBoard locally, run the command below and view results at `localhost
     === "CLI"
 
         ```bash
-        tensorboard --logdir ultralytics/runs # replace with 'runs' directory
+        tensorboard --logdir runs
         ```
 
 This will load TensorBoard and direct it to the directory where your training logs are saved.
@@ -470,7 +545,7 @@ Check the section on [Resuming Interrupted Trainings](#resuming-interrupted-trai
 
 ### How do I train a model on an imbalanced dataset?
 
-Class imbalance occurs when some classes have significantly fewer examples than others in your training data. This can cause the model to perform poorly on rare classes. Ultralytics YOLO supports class weighting through the `cls_pw` argument to address this issue.
+Class imbalance occurs when some classes have significantly fewer examples than others in your training data. This can cause the model to perform poorly on rare classes. Ultralytics YOLO supports class weighting through the `cls_pw` argument to address this issue. Loss weighting works best as the last step, after collecting and oversampling the rare classes, as described in [Handling Class Imbalance](../guides/preprocessing-annotated-data.md#handling-class-imbalance).
 
 The `cls_pw` argument controls class weighting power based on inverse class frequency:
 
@@ -478,7 +553,7 @@ The `cls_pw` argument controls class weighting power based on inverse class freq
 - `cls_pw=1.0`: Applies full inverse frequency weighting
 - Values between `0.0` and `1.0`: Provide partial weighting for moderate imbalance
 
-The class weights are computed as `(1.0 / class_counts) ^ cls_pw` and normalized so their mean equals 1.0. Classes without training labels, such as those excluded by `classes=`, get a weight of 1.0.
+The class weights are computed as `(1.0 / class_counts) ^ cls_pw` and normalized so their mean equals 1.0. `class_counts` is the number of labeled objects per class, or the number of training images per class for classification, and classes without training labels, such as those excluded by `classes=`, get a weight of 1.0. Semantic segmentation computes its weights from pixel frequency instead, as `(1.0 / ln(1.02 + p)) ^ cls_pw`, where `p` is the share of labeled training pixels in each class, so a class without labeled pixels gets the largest weight.
 
 !!! example "Training on Imbalanced Dataset"
 
@@ -552,3 +627,7 @@ Ultralytics YOLO26 allows you to configure a variety of training settings such a
 | `save`   | `True`  | Enables saving of training checkpoints and final model weights.                                                        |
 
 For an in-depth guide on training settings, check the [Train Settings](#train-settings) section.
+
+### What license applies to a model I train on my own dataset?
+
+Models you train with Ultralytics YOLO on your own dataset are AGPL-3.0 by default. That includes the model saved as [`weights/best.pt`](#where-training-results-are-saved), whether you train from scratch or start from pretrained weights. Under AGPL-3.0, the project you release includes your trained model weights where applicable. To use your trained model while keeping your project private, you need an Ultralytics Enterprise License. This applies unless you hold rights to use Ultralytics YOLO under a separate agreement with Ultralytics or one of its authorized licensees. The [license checker for trained models](https://www.ultralytics.com/license#license-qualification-survey) recommends a license for your use case in a few questions.

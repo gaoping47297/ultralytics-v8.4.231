@@ -1,5 +1,5 @@
 ---
-title: YOLO26 on Raspberry Pi Setup & Benchmarks
+title: Raspberry Pi Setup Guide for YOLO
 comments: true
 description: Deploy Ultralytics YOLO26 on Raspberry Pi 4 and 5 with install steps, NCNN export for fastest inference, camera setup, and benchmarks across eight formats.
 keywords: Ultralytics, YOLO26, Raspberry Pi, setup, guide, benchmarks, computer vision, object detection, NCNN, Docker, camera modules
@@ -519,3 +519,7 @@ There are two methods to set up a Raspberry Pi Camera for YOLO26 inference:
     ```
 
 For detailed setup instructions, visit the [Inference with Camera](#inference-with-camera) section.
+
+### What license do I need to sell a Raspberry Pi product that runs Ultralytics YOLO?
+
+If you turn a [Raspberry Pi camera setup](#inference-with-camera) into a product that runs YOLO26 and keep the project closed-source, you need an Ultralytics Enterprise License. This applies unless you hold rights to use Ultralytics YOLO under a separate agreement with Ultralytics or one of its authorized licensees. The AGPL-3.0 route means open-sourcing your entire project under AGPL-3.0. The [license checker for Raspberry Pi products](https://www.ultralytics.com/license#license-qualification-survey) recommends a license for your use case in a few questions.

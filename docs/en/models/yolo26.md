@@ -10,7 +10,7 @@ keywords: YOLO26, Ultralytics YOLO, object detection, end-to-end NMS-free, YOLOE
 
 [Ultralytics](https://www.ultralytics.com) YOLO26 is a unified family of real-time vision models described in the [Ultralytics YOLO26 paper](https://arxiv.org/abs/2606.03748). It introduces native [end-to-end inference](../guides/end2end-detection.md), a lighter detection head, an updated training recipe, and task-specific heads for detection, segmentation, classification, pose estimation, and oriented detection.
 
-Across its five detection scales, YOLO26 reaches **40.9-57.5 mAP on COCO** at **1.7-11.8 ms T4 TensorRT latency**. The paper also reports **up to 43% faster CPU ONNX inference** for YOLO26n compared with YOLO11n on an Intel Xeon CPU @ 2.00 GHz.
+Across its five detection scales, YOLO26 reaches **40.9-57.5 mAP on COCO** with NMS, and **40.1-56.9 mAP** with NMS-free inference at **1.7-11.8 ms T4 TensorRT latency**. The paper also reports **up to 43% faster CPU ONNX inference** for YOLO26n compared with YOLO11n on an Intel Xeon CPU @ 2.00 GHz.
 
 See the [unreleased YOLO27 preview](yolo27.md) for planned architecture, tasks, and preliminary benchmarks.
 
@@ -47,6 +47,8 @@ See the [unreleased YOLO27 preview](yolo27.md) for planned architecture, tasks, 
 !!! tip "Try on Ultralytics Platform"
 
     Explore and run YOLO26 models directly on [Ultralytics Platform](https://platform.ultralytics.com/ultralytics/yolo26).
+
+<platform-predict src="https://platform.ultralytics.com/ultralytics/yolo26/yolo26n"></platform-predict>
 
 The YOLO26 model family is built around four design areas:
 
@@ -103,7 +105,7 @@ This unified framework covers real-time detection, instance segmentation, semant
 
 !!! note "Architecture-only variants"
 
-    [`yolo26-p2.yaml`](https://github.com/ultralytics/ultralytics/blob/main/ultralytics/cfg/models/26/yolo26-p2.yaml) and [`yolo26-p6.yaml`](https://github.com/ultralytics/ultralytics/blob/main/ultralytics/cfg/models/26/yolo26-p6.yaml) add a P2 (small-object) or P6 (large-input) detection head and are shipped as YAML architectures only. No scale-specific `yolo26*-p2.pt` or `yolo26*-p6.pt` weights are released. Instantiate a scaled config from YAML (for example, `YOLO("yolo26n-p6.yaml")`) and train or fine-tune it as needed.
+    [`yolo26-p2.yaml`](https://github.com/ultralytics/ultralytics/blob/main/ultralytics/cfg/models/26/yolo26-p2.yaml) and [`yolo26-p6.yaml`](https://github.com/ultralytics/ultralytics/blob/main/ultralytics/cfg/models/26/yolo26-p6.yaml) add a P2 (small-object) or P6 (large-input) detection head and are shipped as YAML architectures only. No scale-specific `yolo26*-p2.pt` or `yolo26*-p6.pt` weights are released. Instantiate a scaled config from YAML (for example, `YOLO("yolo26n-p6.yaml")`) and train or fine-tune it as needed; [Train a YOLO26 P2 Model from Pretrained Weights](../guides/model-yaml-config.md#train-a-yolo26-p2-model-from-pretrained-weights) shows how to start from `yolo26n.pt` and check that the P2 output is there.
 
 ## Performance Metrics
 
@@ -197,7 +199,7 @@ The example below trains a YOLO26 [Detect](../tasks/detect.md) model for [object
     YOLO26 detection models use a **dual-head architecture** that provides flexibility for different deployment scenarios:
 
     - **One-to-Many Head (Default)**: Generates traditional YOLO outputs requiring NMS post-processing, outputting `(N, nc + 4, 8400)` where `nc` is the number of classes. This head typically achieves slightly higher accuracy at the cost of additional processing.
-    - **One-to-One Head (`nms=False`)**: Produces end-to-end predictions without NMS, outputting `(N, 300, 6)` with a maximum of 300 detections per image. This head is optimized for fast inference and simplified deployment.
+    - **One-to-One Head (`nms=False`)**: Produces end-to-end predictions without NMS, outputting `(N, 1000, 6)` with a maximum of 1000 detections per image. This head is optimized for fast inference and simplified deployment.
 
     You can switch between heads during export, prediction, or validation:
 
@@ -313,3 +315,7 @@ results = model("image.jpg")
 ```
 
 See the [Usage Examples](#usage-examples) section for training, validation, and export instructions.
+
+### What license does YOLO26 use?
+
+YOLO26 code and models are available under AGPL-3.0 and the Ultralytics Enterprise License, and YOLO26 models you train on your own dataset are AGPL-3.0 by default. If you use YOLO26 in a closed-source product or a private internal tool, including as an [exported model](../modes/export.md), you need an Ultralytics Enterprise License. This applies unless you hold rights to use Ultralytics YOLO under a separate agreement with Ultralytics or one of its authorized licensees. The AGPL-3.0 route means open-sourcing your entire project under AGPL-3.0. Use the [license checker for YOLO26 projects](https://www.ultralytics.com/license#license-qualification-survey) to get a recommendation, or [request an Enterprise License](https://www.ultralytics.com/license#license-form). For a full walkthrough of internal tools, SaaS and embedded use, read [Is YOLO free for commercial use?](https://www.ultralytics.com/blog/is-yolo-free-for-commercial-use).

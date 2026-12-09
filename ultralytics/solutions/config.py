@@ -7,6 +7,8 @@ from typing import Any
 
 import cv2
 
+from ultralytics.utils import DEFAULT_CFG
+
 
 @dataclass
 class SolutionConfig:
@@ -47,7 +49,7 @@ class SolutionConfig:
         iou (float, optional): NMS IoU threshold; None uses the predict default.
         conf (float): Confidence threshold for keeping predictions.
         device (str, optional): Device to run inference on (e.g., 'cpu', '0' for CUDA GPU).
-        max_det (int): Maximum number of detections allowed per video frame.
+        max_det (int, optional): Maximum number of detections per video frame; None uses the predict default.
         quantize (int | str | None): Inference precision, e.g. 16 (FP16). Only PyTorch and TorchScript models compute in
             it, and only off CPU; elsewhere the artifact and runtime decide, though 16 rounds OpenVINO inputs. Replaces
             the deprecated half flag.
@@ -56,8 +58,8 @@ class SolutionConfig:
         verbose (bool): Enable verbose logging output for debugging or diagnostics.
         data (str): Path to image directory used for similarity search.
         recognizer (str | Callable): 'paddleocr' for PP-OCRv6 on ONNX Runtime, 'tensorrt' for PP-OCRv6 as an FP16
-            TensorRT engine on NVIDIA GPUs (built once, about 30 s), or a callable returning `(text, confidence)` from a
-            BGR crop.
+            TensorRT engine on NVIDIA GPUs (built once, about 30 s), a PaddleOCR model name such as
+            'korean_PP-OCRv5_mobile_rec' on ONNX Runtime, or a callable returning `(text, confidence)` from a BGR crop.
 
     Methods:
         update: Update the configuration with user-defined keyword arguments and raise error on invalid keys.
@@ -98,10 +100,10 @@ class SolutionConfig:
     iou: float | None = None
     conf: float = 0.25
     device: str | None = None
-    max_det: int = 300
+    max_det: int | None = None
     quantize: int | str | None = None
     imgsz: int = 640
-    tracker: str | None = "tracktrack.yaml"
+    tracker: str | None = DEFAULT_CFG.tracker
     verbose: bool = True
     data: str = "images"
     recognizer: Any = "paddleocr"

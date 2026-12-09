@@ -37,7 +37,7 @@ YOLO26 Detect models pretrained on the [COCO](../datasets/detect/coco.md) datase
 {% include "macros/yolo-det-perf.md" %}
 
 - **mAP<sup>val</sup>** values are for single-model single-scale on [COCO val2017](https://cocodataset.org/) dataset. <br>Reproduce with `yolo detect val data=coco.yaml device=0`. Add `nms=False` to reproduce the e2e column.
-- **Speed** averaged over COCO val images with ONNX on CPU and TensorRT10 on an NVIDIA T4 GPU. <br>Reproduce with `yolo detect val data=coco.yaml batch=1 device=0|cpu nms=False`
+- **Speed** averaged over COCO val images with ONNX on CPU and TensorRT10 on an NVIDIA T4 GPU.
 - **Params** and **FLOPs** values are for fused models after Conv/BatchNorm folding and removal of the unused detection branch. Pretrained checkpoints retain the full training architecture and may show higher counts.
 
 See the [unreleased YOLO27 preview](../models/yolo27.md#performance-metrics) for preliminary COCO detection results.
@@ -304,3 +304,7 @@ Ultralytics YOLO26 provides [fast, accurate models](https://www.ultralytics.com/
 2. **High Accuracy**: Achieves high [mAP on COCO](#models).
 3. **Speed**: Optimized for [real-time inference](https://www.ultralytics.com/glossary/real-time-inference) in latency-sensitive applications.
 4. **Flexibility**: Export models to various formats like ONNX and TensorRT for deployment across multiple platforms.
+
+### Can I use YOLO26 object detection in a commercial product?
+
+Yes, with the right license. YOLO26 detection models, including the COCO-pretrained detectors on this page, are available under AGPL-3.0 and the Ultralytics Enterprise License, and detectors you train on your own data are AGPL-3.0 by default. If you use a detector in a commercial product or an internal system and keep the project closed-source, you need an Ultralytics Enterprise License. This applies unless you hold rights to use Ultralytics YOLO under a separate agreement with Ultralytics or one of its authorized licensees. The AGPL-3.0 route means open-sourcing your entire project under AGPL-3.0. The [license checker for object detection](https://www.ultralytics.com/license#license-qualification-survey) recommends a license for your use case in a few questions.

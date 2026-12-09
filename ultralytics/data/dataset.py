@@ -18,9 +18,10 @@ from torch.utils.data import ConcatDataset
 
 from ultralytics.nn.autobackend import check_class_names
 from ultralytics.utils import LOCAL_RANK, LOGGER, NUM_THREADS, TQDM, IterableSimpleNamespace, colorstr
+from ultralytics.utils.files import missing_path_hint
 from ultralytics.utils.instance import Instances
 from ultralytics.utils.ops import resample_segments, segments2boxes
-from ultralytics.utils.patches import PIL_FALLBACK_SUFFIXES, imread, imread_unicode
+from ultralytics.utils.patches import imread
 from ultralytics.utils.torch_utils import TORCHVISION_0_18
 
 from .augment import (
@@ -57,10 +58,11 @@ from .utils import (
 )
 
 # Ultralytics dataset *.cache version, >= 1.0.0 for Ultralytics YOLO models.
+# 1.0.13: EXIF-rotated WebP shapes are upright on every OpenCV version.
 # 1.0.12: Accept UTF-8 byte-order marks in labels (since removed, version kept to avoid cache rescans).
 # 1.0.11: Reject negative box dimensions.
 # 1.0.10: EXIF-rotated image shapes match the decoded image.
-DATASET_CACHE_VERSION = "1.0.12"
+DATASET_CACHE_VERSION = "1.0.13"
 
 
 class YOLODataset(BaseDataset):
@@ -159,9 +161,14 @@ class YOLODataset(BaseDataset):
         if msgs:
             LOGGER.info("\n".join(msgs))
         if nf == 0 and x["labels"]:  # with no valid images, get_labels() raises 'No valid images found' and why
+            d = path.parent / path.stem  # labels directory
+            m = (
+                f"{self.prefix}No labels found in '{d}' for {total} images like '{Path(self.im_files[0]).name}'."
+                f"{missing_path_hint(d)} {HELP_URL}"
+            )
             if self.augment:  # training requires labels; unlabeled val splits (e.g. COCO test-dev) only warn
-                raise ValueError(f"{self.prefix}No labels found in {path}. {HELP_URL}")
-            LOGGER.warning(f"{self.prefix}No labels found in {path}. {HELP_URL}")
+                raise ValueError(m)
+            LOGGER.warning(m)
         x["hash"] = self.get_cache_hash()
         x["results"] = nf, nm, ne, nc, total
         x["msgs"] = msgs  # warnings
@@ -353,7 +360,7 @@ class YOLODataset(BaseDataset):
                 return_obb=self.use_obb,
                 batch_idx=True,
                 mask_ratio=hyp.mask_ratio,
-                mask_overlap=hyp.overlap_mask,
+                mask_overlap=hyp.overlap_mask and self.augment,  # validation scores each object's full mask
                 bgr=hyp.bgr if self.augment else 0.0,  # only affect training.
             )
         )
@@ -554,6 +561,9 @@ class DepthDataset(YOLODataset):
 
     def verify_labels(self, labels: list[dict], cache_path: Path) -> None:
         """Skip box and segment checks; depth datasets carry no box or segment annotations."""
+
+    def update_labels(self, include_class: list[int] | None) -> None:
+        """Depth targets have no class IDs to filter or remap."""
 
     def _load_depth(self, index: int, full: bool = False) -> np.ndarray:
         """Return the native-resolution depth map for an image."""
@@ -762,8 +772,8 @@ class GroundingDataset(YOLODataset):
                     continue
                 box = np.array(ann["bbox"], dtype=np.float32)
                 box[:2] += box[2:] / 2
-                box[[0, 2]] /= float(w)
-                box[[1, 3]] /= float(h)
+                box[0:4:2] /= float(w)
+                box[1:4:2] /= float(h)
                 if box[2] <= 0 or box[3] <= 0:
                     continue
 
@@ -1289,14 +1299,17 @@ class ClassificationDataset:
         self.samples = self.verify_images()  # filter out bad images
         classes = list(check_class_names(self.base.classes).values())  # resolve ImageNet folder codes like model names
         names = check_class_names(names) if names else names
-        if args.single_cls:
-            index = dict.fromkeys(classes, 0)
-        elif is_ndjson:  # folders are the class ids
+        if is_ndjson:  # folders are the class ids
             index = {c: int(c) for c in classes}
         elif names and not set(classes).isdisjoint(names.values()):  # align to the model's class order by name
             index = {n: i for i, n in names.items()}
         else:  # unrecognized folder names keep ImageFolder's ordering
             index = {c: i for i, c in enumerate(classes)}
+        if args.classes is not None:  # keep the requested class ids before single_cls merges them, as YOLODataset does
+            keep = set(np.atleast_1d(args.classes).tolist())
+            self.samples = [(f, t) for f, t in self.samples if index.get(classes[t]) in keep]
+        if args.single_cls:
+            index = dict.fromkeys(classes, 0)
         extra = {c for c in classes if index.get(c, len(names)) >= len(names)} if names else set()  # not in the model
         n = len(self.samples)
         self.samples = [(f, index[classes[t]]) for f, t in self.samples if classes[t] not in extra]
@@ -1320,7 +1333,8 @@ class ClassificationDataset:
             samples, self.samples = self.samples, []
             for source_index, sample in enumerate(samples):
                 with Image.open(sample[0]) as image:
-                    windows = tile_windows(exif_size(image)[::-1], args.imgsz if self.tile is True else self.tile)
+                    size = args.imgsz if self.tile is True else self.tile
+                    windows = tile_windows(exif_size(image)[::-1], size, args.tile_overlap)
                 self.tile_counts.append(len(windows))
                 self.samples.extend([*sample, window, source_index] for window in windows)
         if not augment:  # only validation consumes complete source groups
@@ -1390,8 +1404,8 @@ class ClassificationDataset:
 
     @staticmethod
     def imread(f: str) -> np.ndarray:
-        """Read a BGR image with cv2, decoding the formats cv2 cannot read through the shared PIL fallback."""
-        if (im := imread(f) if f.lower().endswith(PIL_FALLBACK_SUFFIXES) else imread_unicode(f)) is None:
+        """Read a BGR image as every other dataset and predictor does."""
+        if (im := imread(f)) is None:
             raise FileNotFoundError(f"Image Not Found {f}")
         return im
 

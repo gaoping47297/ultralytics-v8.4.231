@@ -1,4 +1,5 @@
 ---
+title: Oriented Bounding Box (OBB) Detection
 comments: true
 description: Oriented bounding box (OBB) detection with Ultralytics YOLO26. Explore DOTAv1-pretrained models, then train, validate, predict, and export OBB models.
 keywords: Oriented Bounding Boxes, OBB, Object Detection, YOLO26, Ultralytics, DOTAv1, Model Training, Model Export, AI, Machine Learning
@@ -45,7 +46,7 @@ YOLO26 OBB models pretrained on the [DOTAv1](../datasets/obb/dota-v2.md#dota-v10
 {% include "macros/yolo-obb-perf.md" %}
 
 - **mAP<sup>test</sup>** values are for single-model multiscale on [DOTAv1](https://captain-whu.github.io/DOTA/index.html) dataset. <br>Reproduce with `yolo obb val data=DOTAv1.yaml device=0 split=test nms=False save_json=True` and submit merged results to [DOTA evaluation](https://captain-whu.github.io/DOTA/evaluation.html).
-- **Speed** averaged over DOTAv1 val images with ONNX on CPU and TensorRT10 on an NVIDIA T4 GPU. <br>Reproduce with `yolo obb val data=DOTAv1.yaml batch=1 device=0|cpu nms=False`
+- **Speed** averaged over DOTAv1 val images with ONNX on CPU and TensorRT10 on an NVIDIA T4 GPU.
 - **Params** and **FLOPs** values are for fused models after Conv/BatchNorm folding and removal of the unused detection branch. Pretrained checkpoints retain the full training architecture and may show higher counts.
 
 See the [unreleased YOLO27 preview](../models/yolo27.md#performance-metrics) for preliminary DOTAv1 results.
@@ -141,6 +142,8 @@ Validate trained YOLO26n-obb model accuracy, measured as [mean average precision
         yolo obb val model=yolo26n-obb.pt data=dota8.yaml         # val official model
         yolo obb val model=path/to/best.pt data=path/to/data.yaml # val custom model
         ```
+
+OBB validation matches predictions to labels by the exact IoU of the two rotated rectangles (polygon IoU), as the DOTA evaluation does. Before Ultralytics 8.4.227 it used ProbIoU, which is lenient on size and offset errors and cannot see the rotation of a square object, so the same weights now score lower: on DOTAv1 val, about 0.04 lower mAP50 and 0.12 to 0.13 lower mAP50-95 for every YOLO26 OBB model. Compare OBB val numbers only between runs on the same side of 8.4.227, and finish or [resume](../modes/train.md#resuming-interrupted-trainings) an OBB training run on the version it started on, because `best.pt` and early stopping follow val mAP50-95. Training itself is unchanged, and the mAP<sup>test</sup> values in the [Models](#models) table come from the DOTA evaluation server, not from `val`.
 
 ## Predict
 
@@ -321,3 +324,7 @@ Exporting a YOLO26-OBB model to ONNX format is straightforward using either Pyth
         ```
 
 For more export formats and details, refer to the [Export](../modes/export.md) page.
+
+### Can I use YOLO26-OBB models commercially?
+
+YOLO26-OBB code and models are available under AGPL-3.0 and the Ultralytics Enterprise License. If you use an OBB model in a project you keep closed-source, such as an aerial or satellite monitoring product, you need an Ultralytics Enterprise License. This applies unless you hold rights to use Ultralytics YOLO under a separate agreement with Ultralytics or one of its authorized licensees. The AGPL-3.0 route means open-sourcing your entire project under AGPL-3.0. For the DOTAv1 dataset terms, see the licensing and dataset provenance note near the top of this page. The [license checker for OBB models](https://www.ultralytics.com/license#license-qualification-survey) recommends a license for your use case in a few questions.

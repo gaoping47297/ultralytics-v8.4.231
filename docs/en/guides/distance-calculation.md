@@ -13,13 +13,13 @@ keywords: Ultralytics, YOLO26, distance calculation, computer vision, object tra
 
 <p align="center">
   <br>
-  <iframe loading="lazy" width="720" height="405" src="https://www.youtube.com/embed/Oe0vmsvnY74"
+  <iframe loading="lazy" width="720" height="405" src="https://www.youtube.com/embed/VGkdCKmvwsQ"
     title="YouTube video player" frameborder="0"
     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
     allowfullscreen>
   </iframe>
   <br>
-  <strong>Watch:</strong> How to estimate distance between detected objects with Ultralytics YOLO in Pixels 🚀
+  <strong>Watch:</strong> How to Estimate Distance between Objects with Ultralytics YOLO26 in Pixel Space | Python Tutorial 🚀
 </p>
 
 ## Visuals
@@ -156,7 +156,7 @@ To delete points drawn during distance calculation with Ultralytics YOLO26, you 
 The key arguments for initializing the `DistanceCalculation` class in Ultralytics YOLO26 include:
 
 - `model`: Path to the YOLO26 model file.
-- `tracker`: Tracking algorithm to use (Solutions default to `tracktrack.yaml`).
+- `tracker`: Tracking algorithm to use (Solutions default to `ultralytics-tracker.yaml`).
 - `conf`: Confidence threshold for detections.
 - `show`: Flag to display the output.
 

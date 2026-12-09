@@ -1,0 +1,48 @@
+# Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license
+
+# COCO128 dataset https://www.kaggle.com/datasets/ultralytics/coco128 (first 128 images from COCO train2017) by Ultralytics
+# Documentation: https://docs.ultralytics.com/datasets/detect/coco/
+# Example usage: yolo train data=coco128.yaml
+# parent
+# ├── ultralytics
+# └── datasets
+#     └── coco128 ← downloads here (7 MB)
+
+# Train/val/test sets as 1) dir: path/to/imgs, 2) file: path/to/imgs.txt, or 3) list: [path/to/imgs1, path/to/imgs2, ..]
+path: /home/gaoping/0workspace/01project/CSY2681(2526二期)/project-balloon/test_data # dataset root dir
+train:
+
+val:
+#simu data
+
+# - test_balloon_onBG/images/
+# - test_balloon_onBGwater/images
+
+#
+# - baollone_phone1023/960_LINEAR/images    # 0.878/0.603/0.812/0.608
+# - baollone_phone1023/960_area/images    #0.838/0.615/0.785/0.595
+# - baollone_phone1023/images    # 0.692 /0.651/0.75/0.544
+
+ - balloon20261130_pingShan/images
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# Classes
+names:
+   0: balloon
+
+

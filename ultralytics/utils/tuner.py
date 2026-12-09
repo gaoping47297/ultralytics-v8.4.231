@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import numpy as np
-
-from ultralytics.cfg import TASK2DATA, TASK2METRIC, get_cfg, get_save_dir
+from ultralytics.cfg import CFG_INT_KEYS, TASK2DATA, TASK2METRIC, get_cfg, get_save_dir
+from ultralytics.engine.tuner import DEFAULT_SPACE
 from ultralytics.utils import DEFAULT_CFG, DEFAULT_CFG_DICT, LOGGER, NUM_THREADS, checks, colorstr
 
 RAY_SEARCH_ALG_REQUIREMENTS = {
@@ -18,28 +17,6 @@ RAY_SEARCH_ALG_REQUIREMENTS = {
     "optuna": "optuna",
     "zoopt": "zoopt",
 }
-
-
-def _sanitize_tune_value(value):
-    """Convert NumPy-backed Tune values into native Python types for YAML serialization.
-
-    Args:
-        value (Any): The value to convert. Can be a dict, list, tuple, NumPy scalar, NumPy array, or any other value.
-
-    Returns:
-        (Any): The converted value with NumPy types replaced by native Python types.
-    """
-    if isinstance(value, dict):
-        return {k: _sanitize_tune_value(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_sanitize_tune_value(v) for v in value]
-    if isinstance(value, tuple):
-        return tuple(_sanitize_tune_value(v) for v in value)
-    if isinstance(value, np.generic):
-        return value.item()
-    if isinstance(value, np.ndarray):
-        return value.tolist()
-    return value
 
 
 def _get_ray_search_alg_kind(search_alg):
@@ -395,33 +372,8 @@ def run_ray_tune(
         raise ModuleNotFoundError('Ray Tune required but not found. To install run: pip install "ray[tune]"')
 
     default_space = {
-        # 'optimizer': tune.choice(['SGD', 'Adam', 'AdamW', 'NAdam', 'RAdam', 'RMSProp']),
-        "lr0": tune.uniform(1e-5, 1e-2),  # initial learning rate (i.e. SGD=1E-2, Adam=1E-3)
-        "lrf": tune.uniform(0.01, 1.0),  # final learning rate fraction (lr0 * lrf)
-        "momentum": tune.uniform(0.7, 0.98),  # SGD momentum/Adam beta1
-        "weight_decay": tune.uniform(0.0, 0.001),  # optimizer weight decay
-        "warmup_epochs": tune.uniform(0.0, 5.0),  # warmup epochs (fractions ok)
-        "warmup_momentum": tune.uniform(0.0, 0.95),  # warmup initial momentum
-        "box": tune.uniform(1.0, 20.0),  # box loss gain
-        "cls": tune.uniform(0.1, 4.0),  # cls loss gain (scale with pixels)
-        "cls_pw": tune.uniform(0.0, 1.0),  # class weights power for class imbalance (0.0=disable)
-        "dfl": tune.uniform(0.4, 12.0),  # dfl loss gain
-        "hsv_h": tune.uniform(0.0, 0.1),  # image HSV-Hue augmentation (fraction)
-        "hsv_s": tune.uniform(0.0, 0.9),  # image HSV-Saturation augmentation (fraction)
-        "hsv_v": tune.uniform(0.0, 0.9),  # image HSV-Value augmentation (fraction)
-        "degrees": tune.uniform(0.0, 45.0),  # image rotation (+/- deg)
-        "translate": tune.uniform(0.0, 0.9),  # image translation (+/- fraction)
-        "scale": tune.uniform(0.0, 0.95),  # image scale (+/- gain)
-        "shear": tune.uniform(0.0, 10.0),  # image shear (+/- deg)
-        "perspective": tune.uniform(0.0, 0.001),  # image perspective (+/- fraction), range 0-0.001
-        "flipud": tune.uniform(0.0, 1.0),  # image flip up-down (probability)
-        "fliplr": tune.uniform(0.0, 1.0),  # image flip left-right (probability)
-        "bgr": tune.uniform(0.0, 1.0),  # swap RGB↔BGR channels (probability)
-        "mosaic": tune.uniform(0.0, 1.0),  # image mosaic (probability)
-        "mixup": tune.uniform(0.0, 1.0),  # image mixup (probability)
-        "cutmix": tune.uniform(0.0, 1.0),  # image cutmix (probability)
-        "copy_paste": tune.uniform(0.0, 1.0),  # segment/obb copy-paste (object fraction)
-        "close_mosaic": tune.randint(0, 11),  # close dataloader mosaic (epochs)
+        k: tune.randint(round(v[0]), round(v[1]) + 1) if k in CFG_INT_KEYS else tune.uniform(*v[:2])
+        for k, v in DEFAULT_SPACE.items()
     }
 
     # Put the model in ray store
@@ -434,8 +386,7 @@ def run_ray_tune(
         model_to_train = ray.get(model_in_store)  # get the model from ray store for tuning
         model_to_train.trainer = None
         model_to_train.reset_callbacks()
-        config = _sanitize_tune_value(dict(config))
-        config.update(train_args)
+        config = {**config, **train_args}
 
         # Set trial-specific name for W&B logging
         try:
@@ -453,7 +404,7 @@ def run_ray_tune(
                 metric: sum((metrics or {}).get(metric, 0.0) for metrics in results.values()) / len(results),
                 "epoch": config.get("epochs") or DEFAULT_CFG_DICT["epochs"],
             }
-        return results.results_dict
+        return {**results.results_dict, "epoch": model_to_train.trainer.epoch + 1}
 
     # Get search space
     if not space:

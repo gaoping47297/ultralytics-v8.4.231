@@ -37,7 +37,7 @@ YOLO26 Segment models pretrained on the [COCO](../datasets/segment/coco.md) data
 {% include "macros/yolo-seg-perf.md" %}
 
 - **mAP<sup>val</sup>** values are for single-model single-scale on [COCO val2017](https://cocodataset.org/) dataset. <br>Reproduce with `yolo segment val data=coco.yaml device=0 nms=False`
-- **Speed** averaged over COCO val images with ONNX on CPU and TensorRT10 on an NVIDIA T4 GPU. <br>Reproduce with `yolo segment val data=coco.yaml batch=1 device=0|cpu nms=False`
+- **Speed** averaged over COCO val images with ONNX on CPU and TensorRT10 on an NVIDIA T4 GPU.
 - **Params** and **FLOPs** values are for fused models after Conv/BatchNorm folding and removal of the unused detection branch. Pretrained checkpoints retain the full training architecture and may show higher counts.
 
 These checkpoints segment the 80 COCO classes. To segment categories outside that list without retraining, see [YOLOE](../models/yoloe.md), which takes the classes as a text prompt, a visual example, or a built-in vocabulary.
@@ -303,3 +303,7 @@ Exporting a YOLO segmentation model to ONNX format is simple and can be done usi
         ```
 
 For more details on exporting to various formats, refer to the [Export](../modes/export.md) page.
+
+### Do I need a license to use YOLO26 segmentation models?
+
+YOLO26 segmentation models, including the pretrained models on this page, are available under AGPL-3.0 and the Ultralytics Enterprise License, and segmentation models you train on your own data are AGPL-3.0 by default. If you use them in a project you keep closed-source, such as a product that analyzes masks on video streams or edge devices, you need an Ultralytics Enterprise License. This applies unless you hold rights to use Ultralytics YOLO under a separate agreement with Ultralytics or one of its authorized licensees. The AGPL-3.0 route means open-sourcing your entire project under AGPL-3.0. The [license checker for segmentation models](https://www.ultralytics.com/license#license-qualification-survey) recommends a license for your use case in a few questions.

@@ -1,7 +1,7 @@
 ---
 comments: true
-description: Export Ultralytics YOLO26 models to ONNX, TensorRT, CoreML, OpenVINO, LiteRT, and more, with export arguments, INT8/FP16 quantization, and QAT.
-keywords: YOLO26, Model Export, ONNX, TensorRT, CoreML, OpenVINO, Ultralytics, quantization, INT8, Inference, Deployment
+description: Export Ultralytics YOLO26 models to ONNX, TensorRT, CoreML, OpenVINO, LiteRT, and more, with export arguments, INT8/FP16 quantization, QAT, and where exported files are saved.
+keywords: YOLO26, Model Export, export path, ONNX, TensorRT, CoreML, OpenVINO, Ultralytics, quantization, INT8, Inference, Deployment
 ---
 
 # Model Export with Ultralytics YOLO
@@ -80,6 +80,35 @@ Available YOLO26 export formats are in the table below. You can export to any fo
     export YOLO_AUTOINSTALL=False
     ```
 
+## Where Exported Models Are Saved
+
+Export saves the model next to the weights it starts from, under the same name, with the file or folder shown in the **Model** column above; some formats add a precision suffix or a subfolder. For example, `runs/detect/train/weights/best.pt` exports to `runs/detect/train/weights/best.onnx` or `best_openvino_model/` in the same folder. A bare name such as `yolo26n.pt` usually resolves to the current working directory, where it is downloaded if missing (see [how bare model names are found](../usage/settings.md#settings-reference)), so its exports land there too. A model built from a YAML file such as `yolo26n.yaml` also exports to the current working directory. The export log prints the exact path (`saved as '...'`), and `model.export()` returns it.
+
+Export has no argument for an output folder. To save elsewhere, move the exported file after export, or copy the weights into the target folder and export from there:
+
+!!! example
+
+    === "Python"
+
+        ```python
+        import shutil
+        from pathlib import Path
+
+        from ultralytics import YOLO
+
+        model = YOLO("path/to/best.pt")
+        path = model.export(format="onnx")  # returns 'path/to/best.onnx'
+        Path("deploy").mkdir(exist_ok=True)
+        shutil.move(path, "deploy/best.onnx")
+        ```
+
+    === "CLI"
+
+        ```bash
+        mkdir -p deploy && cp path/to/best.pt deploy/
+        yolo export model=deploy/best.pt format=onnx # saves deploy/best.onnx
+        ```
+
 ## Quantization Options
 
 Use the `quantize` argument to request the export precision. String values are case-insensitive, and Ultralytics canonicalizes accepted aliases before export:
@@ -99,13 +128,13 @@ Not every export format supports every precision. Explicit `quantize` requests e
 | Format        | FP32 (`32`/unset) | FP16 (`16`)       | INT8 (`8`) | W8A16 (`"w8a16"`) | Notes                                                                                                                                                                                                                                                   |
 | ------------- | ----------------- | ----------------- | ---------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PyTorch       | ✅                | N/A               | N/A        | N/A               | Native training/checkpoint format.                                                                                                                                                                                                                      |
-| TorchScript   | ✅                | ✅ GPU only       | ❌         | ❌                | FP16 TorchScript export requires `device=0`; CPU export is FP32.                                                                                                                                                                                        |
+| TorchScript   | ✅                | ✅ GPU only       | ❌         | ❌                | FP16 TorchScript export requires `device=0` or `device=mps`; CPU export is FP32.                                                                                                                                                                        |
 | ONNX          | ✅                | ✅                | ✅         | ❌                | INT8 uses ONNX Runtime static quantization and calibration data.                                                                                                                                                                                        |
 | OpenVINO      | ✅                | ✅                | ✅         | ❌                | INT8 uses NNCF post-training quantization.                                                                                                                                                                                                              |
 | TensorRT      | ✅                | ✅                | ✅         | ❌                | INT8 needs representative calibration data.                                                                                                                                                                                                             |
 | CoreML        | ✅¹               | ✅                | ✅         | ✅                | CoreML INT8 is weight quantization; W8A16 uses INT8 weights with FP16 activations. ¹Unset NMS ML Programs default to FP16, and segment/pose `nms=True` exports are always FP16.                                                                         |
 | Core AI       | ✅                | ✅                | ❌         | ❌                | FP32 by default or an FP16 `.aimodel` asset with `quantize=16`; no INT8 path.                                                                                                                                                                           |
-| TF SavedModel | ✅                | ❌                | ✅         | ❌                | INT8 goes to `.tflite` files beside an FP32 SavedModel.                                                                                                                                                                                                 |
+| TF SavedModel | ✅                | ❌                | ❌         | ❌                | No export-time precision conversion; use LiteRT for INT8.                                                                                                                                                                                               |
 | TF GraphDef   | ✅                | ❌                | ❌         | ❌                | No export-time precision conversion.                                                                                                                                                                                                                    |
 | Edge TPU      | ❌                | ❌                | ✅ auto    | ❌                | Edge TPU requires INT8; it is auto-enabled when unset.                                                                                                                                                                                                  |
 | LiteRT        | ✅                | ❌                | ✅         | ✅                | Static INT8 (`8`) and `"w8a16"` (int8 weights + **int16** activations) use calibration data; also supports `"w8a32"` dynamic INT8 (no calibration). `quantize=16` is not a separate export; an FP32 model runs in FP16 at runtime via the GPU delegate. |
@@ -114,14 +143,15 @@ Not every export format supports every precision. Explicit `quantize` requests e
 | NCNN          | ✅                | ✅                | ❌         | ❌                | Mobile/embedded runtime format.                                                                                                                                                                                                                         |
 | IMX500        | ❌                | ❌                | ✅ auto    | ❌                | IMX500 requires quantization; INT8 is auto-enabled when unset.                                                                                                                                                                                          |
 | RKNN          | ❌                | ✅ chip-dependent | ✅         | ❌                | RK3588/RK3576/RK3566/RK3568/RK3562/RK2118/RV1126B support FP16 or INT8; RV1103/RV1106 variants are INT8-only.                                                                                                                                           |
-| ExecuTorch    | ✅                | ❌                | ❌         | ❌                | No export-time precision conversion.                                                                                                                                                                                                                    |
+| ExecuTorch    | ✅                | ✅                | ✅         | ❌                | Static INT8 (`8`) uses calibration data and keeps the detect, segment, pose, and OBB head in FP32. FP16 (`16`) and INT8 need `executorch>=1.6.0`.                                                                                                       |
 | Axelera       | ❌                | ❌                | ✅ auto    | ❌                | Axelera export requires INT8; it is auto-enabled when unset.                                                                                                                                                                                            |
 | DEEPX         | ❌                | ❌                | ✅ auto    | ❌                | DEEPX export requires INT8; it is auto-enabled when unset.                                                                                                                                                                                              |
-| Qualcomm QNN  | ❌                | ❌                | ❌         | ✅ auto           | QNN HTP export is fixed to INT8 weights with 16-bit activations.                                                                                                                                                                                        |
+| Qualcomm QNN  | ❌                | ✅                | ❌         | ✅ auto           | FP16 (`16`) keeps the float graph and the HTP runs it at FP16 precision; unset auto-enables the default W8A16 export (INT8 weights, 16-bit activations).                                                                                                |
 | Hailo         | ❌                | ❌                | ✅ auto    | ❌                | Hailo export requires INT8; it is auto-enabled when unset.                                                                                                                                                                                              |
 | Huawei Ascend | ❌                | ✅ auto           | ❌         | ❌                | Ascend AI Core convolutions accept only FP16/INT8 inputs, so ATC compiles FP16; it is auto-enabled when unset.                                                                                                                                          |
 | AMD Xilinx    | ❌                | ❌                | ✅ auto    | ❌                | AMD Xilinx export requires Vitis AI INT8 (`VINT8`); it is auto-enabled when unset.                                                                                                                                                                      |
 | NXP           | ❌                | ❌                | ✅ auto    | ❌                | NXP i.MX95 export requires INT8 with Neutron SDK 3.3.0; it is auto-enabled when unset.                                                                                                                                                                  |
+| ST Edge AI    | ✅                | ❌                | ✅         | ❌                | INT8 quantizes the whole graph in the ONNX Runtime QDQ format; box and keypoint outputs are normalized to `[0, 1]` so the head quantizes too.                                                                                                           |
 
 For INT8 and W8A16 exports, provide representative calibration data with `data`, such as `data="coco8.yaml"`, unless the target integration documents a default or auto-enabled behavior. The LiteRT `"w8a32"` (dynamic INT8) scheme needs no calibration data.
 
@@ -292,7 +322,7 @@ For deployment on specific hardware platforms, consider using specialized export
 
 When you export a YOLO model to formats like ONNX or TensorRT, the output tensor structure depends on the model task. Understanding these outputs is important for custom inference implementations.
 
-For **YOLO26 detection models** (e.g., `yolo26n.pt`) exported with `nms=False`, supported formats produce NMS-free output shaped like `(batch_size, max_detections, 6)` with `[x1, y1, x2, y2, confidence, class_id]` values. With the default `max_det=300`, this is commonly `(batch_size, 300, 6)`. Some constrained formats automatically fall back to the traditional output layout when end-to-end operators are unsupported.
+For **YOLO26 detection models** (e.g., `yolo26n.pt`) exported with `nms=False`, supported formats produce NMS-free output shaped like `(batch_size, max_detections, 6)` with `[x1, y1, x2, y2, confidence, class_id]` values. With the default `max_det=1000`, this is commonly `(batch_size, 1000, 6)`. Some constrained formats automatically fall back to the traditional output layout when end-to-end operators are unsupported.
 
 By default (`nms=None`), detection models including YOLO26 export raw one-to-many predictions (YOLO26 keeps its NMS-free head on [Axelera](../integrations/axelera.md#supported-tasks)). The output is typically a single tensor shaped like `(batch_size, 4 + num_classes, num_predictions)` where the channels represent box coordinates plus per-class scores, and `num_predictions` depends on the export input resolution (and can be dynamic). The [End-to-End Detection guide](../guides/end2end-detection.md) covers which formats keep the end-to-end output.
 
@@ -322,3 +352,7 @@ When exporting with `quantize=16` (FP16) or `quantize=8` (INT8), most tensors ar
 The `output0` tensor contains class indices, which are internally represented as floating-point values. FP16 cannot reliably represent integer values above 2048 due to its limited mantissa precision. To avoid potential precision loss or incorrect class IDs, `output0` is intentionally kept in FP32.
 
 If full FP16 outputs are required, export with `nms=None` on a GPU and perform post-processing externally. FP16 ONNX exports on CPU keep FP32 inputs and outputs regardless, converting only the internal graph.
+
+### What license do I need to ship an exported Ultralytics YOLO model?
+
+If you ship an exported YOLO26 model in a closed-source product, such as a [LiteRT export in an Android app](../integrations/litert.md) or an [NCNN export on an edge device](../integrations/ncnn.md), you need an Ultralytics Enterprise License. This applies unless you hold rights to use Ultralytics YOLO under a separate agreement with Ultralytics or one of its authorized licensees. The AGPL-3.0 route means open-sourcing your entire project under AGPL-3.0. [Request an Enterprise License](https://www.ultralytics.com/license#license-form) or use the [license checker for exported models](https://www.ultralytics.com/license#license-qualification-survey) to confirm which license you need.

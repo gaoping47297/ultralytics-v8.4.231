@@ -81,6 +81,7 @@ from ultralytics.nn.modules import (
     #---------- other conv modules ----------
     SPDConv,
     CoordAtt,
+    SL_C2fDCB,SL_C3k2DCB,
 )
 from ultralytics.utils import (
     DEFAULT_CFG_DICT,
@@ -195,7 +196,7 @@ class BaseModel(torch.nn.Module):
                 `embed` is given.
         """
         y, dt, embeddings = [], [], []  # outputs
-        embed = frozenset(embed) if embed else {-1}
+        embed = frozenset(range(len(self.model))[i] for i in embed) if embed else {-1}
         max_idx = max(embed)
         for m in self.model:
             if m.f != -1:  # if not from previous layer
@@ -625,7 +626,7 @@ class DetectionModel(BaseModel):
         Returns:
             (torch.Tensor): De-scaled predictions.
         """
-        p[:, :4] /= scale  # de-scale
+        p[:, :4].div_(scale)  # de-scale
         x, y, wh, cls = p.split((1, 1, 2, p.shape[dim] - 4), dim)
         if flips == 2:
             y = img_size[0] - y  # de-flip ud
@@ -952,7 +953,7 @@ class ClassificationModel(BaseModel):
 
     def init_criterion(self):
         """Initialize the loss criterion for the ClassificationModel."""
-        return v8ClassificationLoss()
+        return v8ClassificationLoss(self)
 
 
 class RTDETRDetectionModel(DetectionModel):
@@ -1107,7 +1108,7 @@ class RTDETRDetectionModel(DetectionModel):
             (torch.Tensor | tuple): Decoder head output, or per-image embedding vectors if `embed` is given.
         """
         y, dt, embeddings = [], [], []  # outputs
-        embed = frozenset(embed) if embed else {-1}
+        embed = frozenset(range(len(self.model))[i] for i in embed) if embed else {-1}
         max_idx = max(embed)
         for m in self.model[:-1]:  # except the head part
             if m.f != -1:  # if not from previous layer
@@ -1214,7 +1215,7 @@ class WorldModel(DetectionModel):
             txt_feats = txt_feats.expand(x.shape[0], -1, -1)
         ori_txt_feats = txt_feats.clone()
         y, dt, embeddings = [], [], []  # outputs
-        embed = frozenset(embed) if embed else {-1}
+        embed = frozenset(range(len(self.model))[i] for i in embed) if embed else {-1}
         max_idx = max(embed)
         for m in self.model:
             if m.f != -1:  # if not from previous layer
@@ -1473,7 +1474,7 @@ class YOLOEModel(DetectionModel):
         """
         y, dt, embeddings = [], [], []  # outputs
         b = x.shape[0]
-        embed = frozenset(embed) if embed else {-1}
+        embed = frozenset(range(len(self.model))[i] for i in embed) if embed else {-1}
         max_idx = max(embed)
         for m in self.model:
             if m.f != -1:  # if not from previous layer
@@ -1981,6 +1982,13 @@ def torch_safe_load(weight, safe_only=None):
                     "Ultralytics model, i.e. 'yolo predict model=yolo26n.pt'"
                 )
             ) from e
+        elif e.name == "omegaconf":
+            raise ModuleNotFoundError(
+                emojis(
+                    f"ERROR ❌️ {weight} was saved by an early YOLOv8 release (ultralytics<=8.0.11) and needs "
+                    "'omegaconf' to load. Install it in this environment with 'python -m pip install omegaconf'."
+                )
+            ) from e
         raise
 
     if isinstance(ckpt, torch.jit.ScriptModule):
@@ -2124,6 +2132,8 @@ def parse_model(d, ch, verbose=True):
             A2C2f,
             #------ other conv modules-------
             SPDConv,
+            SL_C2fDCB,
+            SL_C3k2DCB,
         }
     )
     repeat_modules = frozenset(  # modules with 'repeat' arguments
@@ -2143,6 +2153,8 @@ def parse_model(d, ch, verbose=True):
             C2fCIB,
             C2PSA,
             A2C2f,
+            SL_C2fDCB,
+            SL_C3k2DCB,
         }
     )
     for i, (f, n, m, args) in enumerate(d["backbone"] + d["head"]):  # from, number, module, args
@@ -2178,10 +2190,15 @@ def parse_model(d, ch, verbose=True):
             if m in repeat_modules:
                 args.insert(2, n)  # number of repeats
                 n = 1
-            if m is C3k2:  # for M/L/X sizes
+            if m is C3k2 :  # for M/L/X sizes，解析后的参数为[c1, c2, n, c3k, e, …]
                 legacy = False
                 if scale in {"m", "l", "x"}:
                     args[3:4] = [True]  # slice assignment also supplies c3k when the YAML omits it
+            if  m is SL_C3k2DCB:  # for M/L/X sizes，解析后的参数为[c1, c2, n, c3k, e, …]
+                legacy = False
+                if scale in {"m", "l", "x"}:
+                    args[3:4] = [True]  # slice assignment also supplies c3k when the YAML omits it
+
             if m is A2C2f:
                 legacy = False
                 if scale in {"l", "x"}:  # for L/X sizes

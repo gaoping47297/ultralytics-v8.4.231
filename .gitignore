@@ -210,8 +210,6 @@ fuzz-datasets/
 fuzz-models/
 
 
-# Local training scripts
-/GPtrain*.py
-/GPval.py
-/GPpredict*.py
-/GPexport*.py
+# Local training scripts (root only; templates tracked under scripts_GPtrain/)
+/GP*.py
+ultralytics/cfg/datasets/data_*.yaml

@@ -15,7 +15,7 @@ def auto_annotate(
     conf: float = 0.25,
     iou: float | None = None,
     imgsz: int = 640,
-    max_det: int = 300,
+    max_det: int | None = None,
     classes: list[int] | None = None,
     output_dir: str | Path | None = None,
 ) -> None:
@@ -32,7 +32,7 @@ def auto_annotate(
         conf (float): Confidence threshold for detection model.
         iou (float, optional): NMS IoU threshold for detection results; None uses the predict default.
         imgsz (int): Input image resize dimension.
-        max_det (int): Maximum number of detections per image.
+        max_det (int, optional): Maximum number of detections per image; None uses the predict default.
         classes (list[int], optional): Filter predictions to specified class IDs, returning only relevant detections.
         output_dir (str | Path, optional): Directory to save the annotated results. If None, creates a default directory
             based on the input data path.
@@ -57,7 +57,8 @@ def auto_annotate(
         segments = []
         if class_ids := result.boxes.cls.int().tolist():  # Extract class IDs from detection results
             boxes = result.boxes.xyxy  # Boxes object for bbox outputs
-            segments = sam_model(result.orig_img, bboxes=boxes, verbose=False, save=False, device=device)[0].masks.xyn
+            sam_result = sam_model(result.orig_img, bboxes=boxes, verbose=False, save=False, device=device)[0]
+            segments, class_ids = sam_result.masks.xyn, [class_ids[i] for i in sam_result.boxes.cls.int().tolist()]
 
         with open(f"{Path(output_dir) / det_model.predictor.txt_path.name}.txt", "w", encoding="utf-8") as f:
             for i, s in enumerate(segments):
