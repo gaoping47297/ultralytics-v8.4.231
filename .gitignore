@@ -212,4 +212,6 @@ fuzz-models/
 
 # Local training scripts (root only; templates tracked under scripts_GPtrain/)
 /GP*.py
+# Local dataset configs (keep on disk, do not track)
 ultralytics/cfg/datasets/data_*.yaml
+ultralytics/cfg/datasets/val_*.yaml
