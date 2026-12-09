@@ -1294,8 +1294,8 @@ IS_DEBIAN, IS_DEBIAN_BOOKWORM = is_debian([None, "bookworm"])
 IS_UBUNTU = is_ubuntu()
 GIT = GitRepo()
 USER_CONFIG_DIR = get_user_config_dir()  # Ultralytics settings dir
-SETTINGS_FILE = USER_CONFIG_DIR / "settings.json"
-
+# SETTINGS_FILE = USER_CONFIG_DIR / "settings.json"
+SETTINGS_FILE = Path(__file__).resolve().parents[2] / ".ultralytics_settings.json"   #GPcode：使用本工程项目中的
 
 def colorstr(*input):
     r"""Color a string based on the provided color and style arguments using ANSI escape codes.

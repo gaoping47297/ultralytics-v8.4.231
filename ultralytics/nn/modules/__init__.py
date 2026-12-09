@@ -112,7 +112,11 @@ from .conv_other import (
     CoordAtt,
 )
 
-
+from .SLYOLO import (
+    SL_C2fDCB,
+    SL_C3k2DCB,
+    SL_C3kDCB
+)
 
 
 __all__ = (
@@ -201,4 +205,7 @@ __all__ = (
     #---------- other conv modules ----------
     "SPDConv",
     "CoordAtt",
+    "SL_C2fDCB",
+    'SL_C3k2DCB',
+    'SL_C3kDCB',
 )

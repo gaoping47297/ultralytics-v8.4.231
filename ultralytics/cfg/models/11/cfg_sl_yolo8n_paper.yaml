@@ -1,0 +1,75 @@
+# Ultralytics YOLO 🚀, AGPL-3.0 license
+# SL-YOLO (arXiv:2411.11477) — Stronger and Lighter Drone Target Detection Model
+# Paper baseline: YOLOv8s + P2 head + HEPAN + C2fDCB + SCDown
+# Reference: https://arxiv.org/abs/2411.11477
+#
+# Design notes (aligned with paper §3):
+#   1) P2 small-object detection head (four scales: P2/P3/P4/P5)
+#   2) HEPAN: lateral 1x1 projections + triple Concat (down / head / lateral) for residual cross-scale fusion
+#   3) C2fDCB on deep stages; early backbone / top-down neck keep C2f
+#   4) SCDown replaces the P5 stride-2 downsample
+#   5) SPPF kernel=5 (YOLOv8 / paper default)
+#
+# Usage:
+#   model = YOLO("cfg_sl_yolo8s_paper.yaml")
+#   model = model.load("weights/yolov8s.pt")  # partial transfer
+
+# Parameters
+nc: 80 # number of classes (paper VisDrone: 10; override via data yaml)
+scales: # model compound scaling constants
+  # [depth, width, max_channels]
+  n: [0.33, 0.25, 1024]
+  s: [0.33, 0.50, 1024] # paper experiments use YOLOv8s scale (~9.6M, 36.7 GFLOPs)
+  m: [0.67, 0.75, 768]
+  l: [1.00, 1.00, 512]
+  x: [1.00, 1.25, 512]
+
+# Backbone (Conv + C2f + C2fDCB + SCDown + SPPF)
+backbone:
+  # [from, repeats, module, args]
+  - [-1, 1, Conv, [64, 3, 2]] # 0-P1/2
+  - [-1, 1, Conv, [128, 3, 2]] # 1-P2/4
+  - [-1, 3, C2f, [128, True]] # 2
+  - [-1, 1, Conv, [256, 3, 2]] # 3-P3/8
+  - [-1, 6, C2f, [256, True]] # 4
+  - [-1, 1, Conv, [512, 3, 2]] # 5-P4/16
+  - [-1, 6, C2f, [512, True]] # 6
+  - [-1, 1, SCDown, [1024, 3, 2]] # 7-P5/32  (paper SCDown)
+  - [-1, 3, SL_C2fDCB, [1024, True]] # 8  (paper C2fDCB)
+  - [-1, 1, SPPF, [1024, 5]] # 9
+
+# Head — HEPAN + P2 Detect
+head:
+  # HEPAN lateral projections (extra middle-layer convs)
+  - [2, 1, Conv, [128, 1, 1]] # 10  P2/4 lateral
+  - [4, 1, Conv, [256, 1, 1]] # 11  P3/8 lateral
+  - [6, 1, Conv, [512, 1, 1]] # 12  P4/16 lateral
+  - [9, 1, Conv, [1024, 1, 1]] # 13  P5/32 lateral
+
+  # Top-down path
+  - [-1, 1, nn.Upsample, [None, 2, "nearest"]] # 14
+  - [[-1, 12], 1, Concat, [1]] # 15  cat P4 lateral
+  - [-1, 3, C2f, [512]] # 16
+
+  - [-1, 1, nn.Upsample, [None, 2, "nearest"]] # 17
+  - [[-1, 11], 1, Concat, [1]] # 18  cat P3 lateral
+  - [-1, 3, C2f, [256]] # 19
+
+  - [-1, 1, nn.Upsample, [None, 2, "nearest"]] # 20
+  - [[-1, 10], 1, Concat, [1]] # 21  cat P2 lateral
+  - [-1, 3, C2f, [128]] # 22  P2/4-xsmall
+
+  # Bottom-up path with HEPAN residual (triple) fusion
+  - [-1, 1, Conv, [128, 3, 2]] # 23
+  - [[-1, 19, 11], 1, Concat, [1]] # 24  down + head P3 + P3 lateral
+  - [-1, 3, SL_C2fDCB, [256]] # 25  P3/8-small
+
+  - [-1, 1, Conv, [256, 3, 2]] # 26
+  - [[-1, 16, 12], 1, Concat, [1]] # 27  down + head P4 + P4 lateral
+  - [-1, 3, SL_C2fDCB, [512]] # 28  P4/16-medium
+
+  - [-1, 1, Conv, [512, 3, 2]] # 29
+  - [[-1, 13, 9], 1, Concat, [1]] # 30  down + P5 lateral + backbone SPPF
+  - [-1, 3, SL_C2fDCB, [1024]] # 31  P5/32-large
+
+  - [[22, 25, 28, 31], 1, Detect, [nc]] # Detect(P2, P3, P4, P5)

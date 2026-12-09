@@ -45,14 +45,15 @@ def train():
     # 训练
     model.train(
         # name='D0_11n_960_V2_newUltralytics',
-        name='D0_11n_960_V2_SPD23_newUltral',
+        # name='D0_11n_960_V2_SPD23_newUltral',
+        name='test',
 
-        # data='data_fire_smoke_v1.yaml',  #
-        data='data_fire_smoke_v2.yaml',  #
+        # data='data_balloon_smallTargetV1_delete_partmerged.yaml',  #
+        data='test_data_balloon_smallTargetV1_delete_partmerged.yaml',  #
         epochs=300,  # 训练周期数
-        batch=160,
+        batch=1,
         imgsz=960,  # 训练图像尺寸
-        device=7,  # 运行设备（例如 'cpu', 0, [0,1,2,3]）
+        device=0,  # 运行设备（例如 'cpu', 0, [0,1,2,3]）
         workers=8,
         # max_det=800,
         exist_ok=True,

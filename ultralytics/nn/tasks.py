@@ -81,6 +81,7 @@ from ultralytics.nn.modules import (
     #---------- other conv modules ----------
     SPDConv,
     CoordAtt,
+    SL_C2fDCB,SL_C3k2DCB,
 )
 from ultralytics.utils import (
     DEFAULT_CFG_DICT,
@@ -2131,6 +2132,8 @@ def parse_model(d, ch, verbose=True):
             A2C2f,
             #------ other conv modules-------
             SPDConv,
+            SL_C2fDCB,
+            SL_C3k2DCB,
         }
     )
     repeat_modules = frozenset(  # modules with 'repeat' arguments
@@ -2150,6 +2153,8 @@ def parse_model(d, ch, verbose=True):
             C2fCIB,
             C2PSA,
             A2C2f,
+            SL_C2fDCB,
+            SL_C3k2DCB,
         }
     )
     for i, (f, n, m, args) in enumerate(d["backbone"] + d["head"]):  # from, number, module, args
@@ -2185,10 +2190,15 @@ def parse_model(d, ch, verbose=True):
             if m in repeat_modules:
                 args.insert(2, n)  # number of repeats
                 n = 1
-            if m is C3k2:  # for M/L/X sizes
+            if m is C3k2 :  # for M/L/X sizes，解析后的参数为[c1, c2, n, c3k, e, …]
                 legacy = False
                 if scale in {"m", "l", "x"}:
                     args[3:4] = [True]  # slice assignment also supplies c3k when the YAML omits it
+            if  m is SL_C3k2DCB:  # for M/L/X sizes，解析后的参数为[c1, c2, n, c3k, e, …]
+                legacy = False
+                if scale in {"m", "l", "x"}:
+                    args[3:4] = [True]  # slice assignment also supplies c3k when the YAML omits it
+
             if m is A2C2f:
                 legacy = False
                 if scale in {"l", "x"}:  # for L/X sizes

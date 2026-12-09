@@ -212,3 +212,7 @@ fuzz-models/
 
 # Local training scripts
 GPtrain*.py
+GPval*.py
+GPpredict*.py
+GPexport*.py
+ultralytics/cfg/datasets/data_*.yaml
