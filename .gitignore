@@ -209,15 +209,12 @@ fuzz-sources/
 fuzz-datasets/
 fuzz-models/
 
+papers/
 
 # Local training scripts (root only; templates tracked under scripts_GPtrain/)
 /GP*.py
-# Local dataset configs (keep on disk, do not track)
-ultralytics/cfg/datasets/data_*.yaml
-ultralytics/cfg/datasets/val_*.yaml
-ultralytics/cfg/datasets/valdata*.yaml
-ultralytics/cfg/datasets/*Data*.yaml
-ultralytics/cfg/datasets/[0-9]*data*.yaml
-ultralytics/cfg/datasets/[0-9]*Data*.yaml
-ultralytics/cfg/datasets/[0-9]*val_*.yaml
-ultralytics/cfg/datasets/[0-9]*valdata*.yaml
+# Local dataset configs (keep on disk, do not track; case-insensitive)
+ultralytics/cfg/datasets/*[Dd][Aa][Tt][Aa]*.yaml
+ultralytics/cfg/datasets/*[Vv][Aa][Ll]_*.yaml
+ultralytics/cfg/datasets/[Vv][Aa][Ll][Dd][Aa][Tt][Aa]*.yaml
+ultralytics/cfg/datasets/*[Tt][Ee][Ss][Tt]*.yaml

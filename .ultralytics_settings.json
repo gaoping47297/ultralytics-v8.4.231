@@ -1,8 +1,8 @@
 {
   "settings_version": "0.0.8",
   "datasets_dir": "/home/gaoping/0workspace/01project/CSY2681(2526\u4e8c\u671f)/project-balloon/datasets",
-  "weights_dir": "/home/gaoping/0workspace/01project/CSY2681(2526\u4e8c\u671f)/project-balloon/ultralytics-8.4.208/weights",
-  "runs_dir": "/home/gaoping/0workspace/01project/CSY2681(2526\u4e8c\u671f)/project-balloon/ultralytics-8.4.208/runs",
+  "weights_dir": "/home/gaoping/0workspace/01project/CSY2681(2526\u4e8c\u671f)/project-balloon/ultralytics-8.4.231/weights",
+  "runs_dir": "/home/gaoping/0workspace/01project/CSY2681(2526\u4e8c\u671f)/project-balloon/ultralytics-8.4.231/runs",
   "uuid": "9a4e9d4cef40ddfcd573c61fec871891fdfa3f58ba4fad0b8b8cece10c507324",
   "sync": true,
   "api_key": "",
