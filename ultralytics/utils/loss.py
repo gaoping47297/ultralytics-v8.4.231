@@ -17,6 +17,7 @@ from ultralytics.utils.tal import (
     RotatedTaskAlignedAssigner,
     SegTaskAlignedAssigner,
     TaskAlignedAssigner,
+    TinyObjectTaskAlignedAssigner,
     dist2bbox,
     dist2rbox,
     make_anchors,
@@ -25,6 +26,7 @@ from ultralytics.utils.torch_utils import autocast, interpolate_bilinear
 
 from .metrics import bbox_iou, probiou
 from .tal import bbox2dist, rbox2dist
+from .tiny_metrics import bbox_nwd, bbox_simd, resolve_tiny_constants
 
 
 class VarifocalLoss(nn.Module):
@@ -143,6 +145,113 @@ class BboxLoss(nn.Module):
         loss_iou = ((1.0 - iou) * weight).sum() / target_scores_sum
 
         # DFL loss
+        if self.dfl_loss:
+            target_ltrb = bbox2dist(anchor_points, target_bboxes, self.dfl_loss.reg_max - 1)
+            loss_dfl = self.dfl_loss(pred_dist[fg_mask].view(-1, self.dfl_loss.reg_max), target_ltrb[fg_mask]) * weight
+            loss_dfl = loss_dfl.sum() / target_scores_sum
+        else:
+            target_ltrb = bbox2dist(anchor_points, target_bboxes)
+            # normalize ltrb by image size
+            target_ltrb = target_ltrb * stride
+            target_ltrb[..., 0::2].div_(imgsz[1])
+            target_ltrb[..., 1::2].div_(imgsz[0])
+            pred_dist = pred_dist * stride
+            pred_dist[..., 0::2].div_(imgsz[1])
+            pred_dist[..., 1::2].div_(imgsz[0])
+            loss_dfl = (
+                F.l1_loss(pred_dist[fg_mask], target_ltrb[fg_mask], reduction="none").mean(-1, keepdim=True) * weight
+            )
+            loss_dfl = loss_dfl.sum() / target_scores_sum
+
+        return loss_iou, loss_dfl
+
+
+class TinyObjectBboxLoss(BboxLoss):
+    """Bbox regression loss variant for tiny objects (NWD / SimD, optionally CIoU-hybrid), paper arXiv:2110.13389.
+
+    The CIoU regression loss it replaces is sensitive to minor deviations and degrades on non-overlapping or
+    mutually contained tiny boxes. NWD keeps a smooth gradient in both cases by measuring the Wasserstein
+    distance between the boxes' 2D Gaussian models (paper Sec. 3.2-3.3, official implementation
+    `papers/NWD/mmdet/models/losses/iou_loss.py` `wasserstein_loss`).
+
+    The NWD paper uses the pure form `L_NWD = 1 - NWD` (Eq. 9). We also support an optional CIoU hybrid via
+    config `tiny_ciou_ratio`:
+
+        loss = (1 - ciou_ratio) * (1 - sim) + ciou_ratio * (1 - CIoU)
+
+    where `ciou_ratio=0.0` reproduces the pure NWD loss (`1 - NWD`) exactly and e.g. `0.3` blends 30% CIoU
+    for high-precision refinement on larger boxes.
+
+    Units: `forward` receives stride-normalized boxes (`pred_bboxes`, `target_bboxes / stride_tensor`) from
+    `v8DetectionLoss`.
+        - For NWD, `C` is defined in plain pixels, so it is divided per foreground pair by that anchor's own
+          FPN level stride (`W2_stride / (C / stride) == W2_pixel / C`, exact with no approximation).
+        - For SimD (experimental; not defined as a loss in the SimD paper), `(x, y)` are dimensionless ratios
+          and `stride` cancels out in `dx / (w1 + w2)`, so `(x, y)` are passed directly without stride scaling.
+    """
+
+    def __init__(
+        self,
+        reg_max: int = 16,
+        metric: str = "nwd",
+        constant: float | None = None,
+        constant_y: float | None = None,
+        ciou_ratio: float = 0.0,
+    ):
+        """Initialize the tiny-object bbox loss.
+
+        Args:
+            reg_max (int): DFL channels; reg_max > 1 enables the DFL branch (inherited unchanged).
+            metric (str): "nwd" (paper loss) or "simd" (experimental: SimD as regression criterion).
+            constant (float | None): Optional override for NWD 'C' in pixels (default 12.8) or SimD
+                dimensionless width parameter x (default 6.13).
+            constant_y (float | None): Optional override for SimD dimensionless height parameter y (default
+                4.59, or `constant * 4.59 / 6.13` when only `constant` is set); ignored for NWD.
+            ciou_ratio (float): Weight of the CIoU term in [0.0, 1.0]; 0.0 = pure NWD/SimD (paper Eq. 9),
+                e.g. 0.3 keeps 30% CIoU for large-box refinement.
+        """
+        super().__init__(reg_max)
+        self.tiny_metric = metric
+        self.tiny_constant, self.tiny_constant_y = resolve_tiny_constants(metric, constant, constant_y)
+        self.ciou_ratio = ciou_ratio
+
+    def forward(
+        self,
+        pred_dist: torch.Tensor,
+        pred_bboxes: torch.Tensor,
+        anchor_points: torch.Tensor,
+        target_bboxes: torch.Tensor,
+        target_scores: torch.Tensor,
+        target_scores_sum: torch.Tensor,
+        fg_mask: torch.Tensor,
+        imgsz: torch.Tensor,
+        stride: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Compute the tiny-object regression loss (NWD/SimD, optionally CIoU-hybrid) and the DFL/L1 loss."""
+        fg_mask = fg_mask.nonzero(as_tuple=True)  # index once; long-index gathers and their backward do not sync
+        weight = target_scores[fg_mask].sum(-1, keepdim=True)
+        if self.tiny_metric == "simd":
+            # Experimental: SimD as regression criterion (the SimD paper only uses SimD for assignment/NMS).
+            # SimD is dimensionless and scale-invariant (stride cancels in dx / (w1 + w2)), so x/y must NOT
+            # be divided by stride.
+            sim = bbox_simd(
+                pred_bboxes[fg_mask], target_bboxes[fg_mask], self.tiny_constant, self.tiny_constant_y
+            ).unsqueeze(-1)
+        else:
+            # NWD 'C' is in plain pixels while boxes are in stride units: convert per foreground pair with
+            # each anchor's own level stride — exact, no mean-stride approximation and no host sync.
+            c = self.tiny_constant / stride.view(-1)[fg_mask[1]].to(pred_bboxes.dtype)  # (N,)
+            sim = bbox_nwd(pred_bboxes[fg_mask], target_bboxes[fg_mask], c).unsqueeze(-1)
+
+        if self.ciou_ratio > 0.0:
+            # Hybrid tiny-metric + CIoU: tiny metric stabilizes tiny-box gradients, CIoU refines larger boxes.
+            ciou = bbox_iou(pred_bboxes[fg_mask], target_bboxes[fg_mask], xywh=False, CIoU=True)
+            iou = self.ciou_ratio * ciou + (1.0 - self.ciou_ratio) * sim
+        else:
+            iou = sim  # pure NWD loss (paper Eq. 9: L_NWD = 1 - NWD) or pure SimD loss
+        loss_iou = ((1.0 - iou) * weight).sum() / target_scores_sum
+
+        # DFL loss (metric-agnostic, mirrors BboxLoss.forward unchanged)
         if self.dfl_loss:
             target_ltrb = bbox2dist(anchor_points, target_bboxes, self.dfl_loss.reg_max - 1)
             loss_dfl = self.dfl_loss(pred_dist[fg_mask].view(-1, self.dfl_loss.reg_max), target_ltrb[fg_mask]) * weight
@@ -379,15 +488,45 @@ class v8DetectionLoss:
         if self.class_weights is not None:
             self.class_weights = self.class_weights.to(device).view(1, 1, -1)
 
-        self.assigner = TaskAlignedAssigner(
-            topk=tal_topk,
-            num_classes=self.nc,
-            alpha=0.5,
-            beta=6.0,
-            stride=self.stride.tolist(),
-            topk2=tal_topk2,
-        )
-        self.bbox_loss = BboxLoss(m.reg_max).to(device)
+        # Tiny-object metrics (NWD / SimD, papers arXiv:2110.13389 & 2407.02394): optional replacements for the
+        # TAL overlap metric and the CIoU regression loss, enabled per side via hyperparameters
+        # `tiny_assign_metric` / `tiny_loss_metric`. Unset (None) keeps the stock CIoU behavior byte-identical.
+        tiny_constant = getattr(h, "tiny_constant", None)
+        tiny_constant_y = getattr(h, "tiny_constant_y", None)
+        assign_metric = (getattr(h, "tiny_assign_metric", None) or "").lower() or "iou"
+        if assign_metric in ("nwd", "simd"):
+            # Same base TAL parameters as the stock assigner below; only the overlap metric differs.
+            self.assigner = TinyObjectTaskAlignedAssigner(
+                topk=tal_topk,
+                num_classes=self.nc,
+                alpha=0.5,
+                beta=6.0,
+                stride=self.stride.tolist(),
+                topk2=tal_topk2,
+                metric=assign_metric,
+                constant=tiny_constant,
+                constant_y=tiny_constant_y,
+            )
+        else:
+            self.assigner = TaskAlignedAssigner(
+                topk=tal_topk,
+                num_classes=self.nc,
+                alpha=0.5,
+                beta=6.0,
+                stride=self.stride.tolist(),
+                topk2=tal_topk2,
+            )
+        loss_metric = (getattr(h, "tiny_loss_metric", None) or "").lower() or "iou"
+        if loss_metric in ("nwd", "simd"):
+            self.bbox_loss = TinyObjectBboxLoss(
+                m.reg_max,
+                metric=loss_metric,
+                constant=tiny_constant,
+                constant_y=tiny_constant_y,
+                ciou_ratio=float(getattr(h, "tiny_ciou_ratio", None) or 0.0),
+            ).to(device)
+        else:
+            self.bbox_loss = BboxLoss(m.reg_max).to(device)
         self.proj = torch.arange(m.reg_max, dtype=torch.float, device=device)
 
     def preprocess(self, targets: torch.Tensor, batch_size: int, scale_tensor: torch.Tensor) -> torch.Tensor:

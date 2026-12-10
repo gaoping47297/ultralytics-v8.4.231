@@ -57,7 +57,7 @@ def train():
         epochs=300,  # 训练周期数
         batch=64,
         imgsz=960,  # 训练图像尺寸
-        device=7,  # 运行设备（例如 'cpu', 0, [0,1,2,3]）
+        device=0,  # 运行设备（例如 'cpu', 0, [0,1,2,3]）
         workers=8,
         max_det=800,
         exist_ok=True,
@@ -87,7 +87,8 @@ def train():
         # min_box_side=5,   #基于最小边过滤标签
         # min_box_area=20,  #于面积过滤标签
         # ===================== loss配置===============
-        # iou_type='simd',    #iou / giou / diou / ciou / eiou / siou / wiou / nwd / ned / piou / piou2 / simd
+        # tiny_assign_metric='simd',    # nwd /simd
+        # tiny_loss_metric='simd',    # nwd /simd
         # simd_ciou_ratio=0.3,  # simd loss中，ciou的权重
         # tal_topk=15,
         # tal_metric='simd',

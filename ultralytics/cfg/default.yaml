@@ -113,6 +113,12 @@ angle: 1.0 # (float) oriented angle loss gain (obb tasks)
 dlog: 1.0 # (float) depth log (SILog) loss gain (depth tasks)
 dgrad: 0.5 # (float) depth gradient loss gain (depth tasks)
 dlam: 1.0 # (float) depth SILog variance focus: 1.0=scale-invariant, 0.0=log-RMSE (depth tasks)
+# Tiny object detection (NWD arXiv:2110.13389 / SimD arXiv:2407.02394) --------------------------------------------------
+tiny_assign_metric: # (str, optional) TAL label-assignment similarity replacing CIoU: 'nwd', 'simd', or unset for CIoU
+tiny_loss_metric: # (str, optional) bbox regression loss replacing CIoU: 'nwd' (paper), 'simd' (experimental), or unset for CIoU
+tiny_constant: # (float, optional) NWD 'C' in pixels (default 12.8) or SimD dimensionless width param x (default 6.13)
+tiny_constant_y: # (float, optional) SimD dimensionless height param y (default 4.59, or tiny_constant * 4.59/6.13)
+tiny_ciou_ratio: 0.0 # (float) CIoU weight in tiny-object regression loss [0.0, 1.0] (0.0 = pure NWD/SimD, 0.3 = hybrid)
 nbs: 64 # (int) nominal batch size; gradients accumulate over round(nbs / batch) batches per optimizer step
 hsv_h: 0.015 # (float) 4 hue augmentation fraction
 hsv_s: 0.7 # (float) HSV saturation augmentation fraction

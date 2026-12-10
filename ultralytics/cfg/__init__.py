@@ -212,6 +212,8 @@ CFG_FLOAT_KEYS = frozenset(
         "pose",
         "kobj",
         "rle",
+        "tiny_constant",
+        "tiny_constant_y",
         "angle",
         "dlog",
         "dgrad",
@@ -251,6 +253,7 @@ CFG_FRACTION_KEYS = frozenset(
         "fraction",
         "multi_scale",
         "dlam",
+        "tiny_ciou_ratio",
         "tile_overlap",
     }
 )
@@ -315,7 +318,9 @@ CFG_BOOL_KEYS = frozenset(
         "cls_remap",
     }
 )
-CFG_STR_KEYS = frozenset({"optimizer", "split", "copy_paste_mode", "auto_augment"})
+CFG_STR_KEYS = frozenset(
+    {"optimizer", "split", "copy_paste_mode", "auto_augment", "tiny_assign_metric", "tiny_loss_metric"}
+)
 
 
 def cfg2dict(cfg: str | Path | dict | SimpleNamespace) -> dict:
@@ -444,13 +449,16 @@ def check_cfg(cfg: dict, hard: bool = True) -> None:
         ):
             raise TypeError(f"'{k}=None' is invalid. '{k}' must not be None.")
         if v is not None:  # None values may be from optional args
-            if k in CFG_FLOAT_KEYS and not isinstance(v, FLOAT_OR_INT):
-                if hard:
-                    raise TypeError(
-                        f"'{k}={v}' is of invalid type {type(v).__name__}. "
-                        f"Valid '{k}' types are int (i.e. '{k}=0') or float (i.e. '{k}=0.5')"
-                    )
-                cfg[k] = float(v)
+            if k in CFG_FLOAT_KEYS:
+                if not isinstance(v, FLOAT_OR_INT):
+                    if hard:
+                        raise TypeError(
+                            f"'{k}={v}' is of invalid type {type(v).__name__}. "
+                            f"Valid '{k}' types are int (i.e. '{k}=0') or float (i.e. '{k}=0.5')"
+                        )
+                    cfg[k] = v = float(v)
+                if k in {"tiny_constant", "tiny_constant_y"} and v <= 0:
+                    raise ValueError(f"'{k}={v}' is an invalid value. '{k}' must be > 0.")
             elif k == "scale":
                 if isinstance(v, (list, tuple)):
                     if len(v) != 2 or not all(isinstance(x, (int, float)) for x in v):
@@ -512,10 +520,18 @@ def check_cfg(cfg: dict, hard: bool = True) -> None:
                         f"'{k}' must be a bool (i.e. '{k}=True' or '{k}=False')"
                     )
                 cfg[k] = bool(v)
-            elif k in CFG_STR_KEYS and not isinstance(v, str):
-                if hard:
-                    raise TypeError(f"'{k}={v}' is of invalid type {type(v).__name__}. '{k}' must be a str.")
-                cfg[k] = str(v)
+            elif k in CFG_STR_KEYS:
+                if not isinstance(v, str):
+                    if hard:
+                        raise TypeError(f"'{k}={v}' is of invalid type {type(v).__name__}. '{k}' must be a str.")
+                    cfg[k] = v = str(v)
+                if k in {"tiny_assign_metric", "tiny_loss_metric"}:
+                    v_low = v.strip().lower()
+                    if v_low not in {"", "nwd", "simd"}:
+                        raise ValueError(
+                            f"'{k}={v}' is an invalid value. Valid '{k}' values are None, 'nwd', or 'simd'."
+                        )
+                    cfg[k] = v_low or None
             elif k == "tile" and not isinstance(v, bool):
                 s = [v, v] if isinstance(v, int) else v
                 if not (isinstance(s, (list, tuple)) and len(s) == 2 and all(isinstance(x, int) and x > 0 for x in s)):

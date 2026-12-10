@@ -1732,6 +1732,12 @@ class SettingsManager(JSONDict):
 
             self._validate_settings()
 
+            # GPcode: rebind path dirs to current project root so stale absolute paths in JSON
+            # (e.g. after moving/renaming the checkout) cannot pin runs/weights/datasets elsewhere.
+            path_dirs = {k: self.defaults[k] for k in ("datasets_dir", "weights_dir", "runs_dir")}
+            if any(self.get(k) != v for k, v in path_dirs.items()):
+                self.update(path_dirs)
+
     def _validate_settings(self):
         """Validate settings and migrate valid values to the current schema."""
         correct_keys = frozenset(self.keys()) == frozenset(self.defaults.keys())

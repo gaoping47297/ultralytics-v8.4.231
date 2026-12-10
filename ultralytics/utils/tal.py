@@ -8,6 +8,7 @@ from torch import nn
 from . import LOGGER
 from .metrics import bbox_iou, probiou
 from .ops import crop_mask, xywh2xyxy, xywhr2xyxyxyxy, xyxy2xywh
+from .tiny_metrics import bbox_nwd, bbox_simd, resolve_tiny_constants
 from .torch_utils import TORCH_1_11, autocast
 
 
@@ -391,6 +392,89 @@ class TaskAlignedAssigner(nn.Module):
         # Column max gives fg flag + gt idx; NPU aclnnMaxDim lacks INT8 through CANN 9.1.1; cast 0/1 mask to int64
         fg_mask, target_gt_idx = (mask_pos.to(torch.int64) if mask_pos.device.type == "npu" else mask_pos).max(-2)
         return target_gt_idx, fg_mask, mask_pos
+
+
+class TinyObjectTaskAlignedAssigner(TaskAlignedAssigner):
+    """Task-aligned assigner variant for tiny object detection (NWD / SimD label assignment).
+
+    The stock TAL ranks positive candidates with CIoU (see `iou_calculation`), which is degenerate for tiny
+    objects: a 1-pixel deviation on a 6x6 px box collapses IoU from 0.53 to 0.06, so the alignment metric can
+    no longer separate good from bad candidates and tiny ground truths get noisy positive samples. This subclass
+    swaps only the overlap term of the alignment metric `align = cls^alpha * overlap^beta` to an overlap-free,
+    deviation-smooth tiny-object similarity, keeping everything else of TAL untouched (center-in-gt candidate
+    gate with stride_val flooring, top-k selection, multi-gt conflict resolution, soft label weighting):
+
+        - metric="nwd"  -> Normalized Wasserstein Distance, paper arXiv:2110.13389 (Wang et al.)
+        - metric="simd" -> Similarity Distance,             paper arXiv:2407.02394 (Shi et al., IROS 2024)
+
+    Label assignment is the highest-leverage integration point per the NWD paper's own ablation
+    (assignment +6.2 AP vs +1.3 for loss and +0.8 for NMS on AI-TOD).
+
+    Units: `v8DetectionLoss` hands the assigner boxes already multiplied back to plain pixels
+    (`pred_bboxes * stride_tensor`, `gt_bboxes` from preprocess), so NWD's pixel-space constant `C` applies
+    directly with no per-level scaling, and SimD's dimensionless `(x, y)` are scale-invariant. Reference
+    implementations: papers/NWD/mmdet/models/losses/iou_loss.py (`wasserstein_loss`, constant=12.8) and
+    papers/SimD/mmdet/structures/bbox/bbox_overlaps.py (mode='sim', x=6.13, y=4.59), mirrored by
+    `ultralytics.utils.tiny_metrics`.
+
+    Attributes:
+        tiny_metric (str): "nwd" or "simd".
+        tiny_constant (float): Resolved normalization constant: NWD 'C' in pixels (default 12.8) or SimD
+            dimensionless width parameter x (default 6.13).
+        tiny_constant_y (float | None): Resolved SimD dimensionless height parameter y (default 4.59); None
+            for NWD.
+    """
+
+    def __init__(
+        self,
+        topk: int = 10,
+        num_classes: int = 80,
+        alpha: float = 0.5,
+        beta: float = 6.0,
+        stride: list | None = None,
+        eps: float = 1e-9,
+        topk2: int | None = None,
+        metric: str = "nwd",
+        constant: float | None = None,
+        constant_y: float | None = None,
+    ):
+        """Initialize the tiny-object assigner: base TAL parameters are forwarded unchanged.
+
+        Args:
+            topk (int): The number of top candidates to consider (same semantics as the base TAL).
+            num_classes (int): The number of object classes.
+            alpha (float): The alpha parameter for the classification component of the task-aligned metric.
+            beta (float): The beta parameter for the localization component of the task-aligned metric.
+            stride (list | None): Strides of the FPN levels (enables the tiny-gt stride_val flooring gate).
+            eps (float): A small value to prevent division by zero.
+            topk2 (int | None): Secondary topk value for additional filtering; None uses `topk`.
+            metric (str): "nwd" or "simd", which similarity replaces CIoU in the TAL alignment metric.
+            constant (float | None): Optional override for NWD 'C' in pixels (default 12.8) or SimD
+                dimensionless width parameter x (default 6.13).
+            constant_y (float | None): Optional override for SimD dimensionless height parameter y (default
+                4.59, or `constant * 4.59 / 6.13` when only `constant` is set); ignored for NWD.
+        """
+        super().__init__(
+            topk=topk, num_classes=num_classes, alpha=alpha, beta=beta, stride=stride, eps=eps, topk2=topk2
+        )
+        self.tiny_metric = metric
+        self.tiny_constant, self.tiny_constant_y = resolve_tiny_constants(metric, constant, constant_y)
+
+    def iou_calculation(self, gt_bboxes, pd_bboxes):
+        """Replace TAL's CIoU overlap with the configured tiny-object similarity (NWD or SimD).
+
+        Args:
+            gt_bboxes (torch.Tensor): Ground truth boxes (N, 4) in xyxy pixel coordinates, gathered per pair.
+            pd_bboxes (torch.Tensor): Predicted boxes (N, 4) in xyxy pixel coordinates, gathered per pair.
+
+        Returns:
+            (torch.Tensor): Similarity in (0, 1] per pair, shape (N,) to match the CIoU contract.
+        """
+        if self.tiny_metric == "simd":
+            # SimD: exp(-(sim_location + sim_shape)), dimensionless and scale-invariant.
+            return bbox_simd(gt_bboxes, pd_bboxes, self.tiny_constant, self.tiny_constant_y)
+        # NWD: exp(-sqrt(W2^2 + eps) / C), W2^2 = center distance^2 + shape distance^2 / 4 (paper Eq. 6-8).
+        return bbox_nwd(gt_bboxes, pd_bboxes, self.tiny_constant)
 
 
 class PoseTaskAlignedAssigner(TaskAlignedAssigner):
