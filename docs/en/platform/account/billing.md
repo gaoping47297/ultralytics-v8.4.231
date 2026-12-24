@@ -14,13 +14,13 @@ Ultralytics Enterprise License for commercial use. Every plan uses credits for m
 [batch annotation](../data/annotation.md#batch-annotation), and custom-resource endpoint uptime. Add credits, track
 usage, and manage your subscription from `Settings > Billing`.
 
-![Ultralytics Platform Settings Billing Tab Credit Balance And Plan Card](https://cdn.ul.run/i/13a13fe33434819e8a484f49030883a7.avif)<!-- screenshot -->
+![Ultralytics Platform Settings Billing Tab Credit Balance And Plan Card](https://cdn.ul.run/i/b329827cf381e65fb5fbbc6bd9c3cd44.avif)<!-- screenshot -->
 
 ## Plans
 
 Choose the plan that fits your needs. Compare plans in `Settings > Plans` or on the [Ultralytics pricing page](https://www.ultralytics.com/pricing):
 
-![Ultralytics Platform Settings Plans Tab Free Pro Enterprise Comparison](https://cdn.ul.run/i/35c3ef00fbda8e1c50216c655530a649.avif)<!-- screenshot -->
+![Ultralytics Platform Settings Plans Tab Free Pro Enterprise Comparison](https://cdn.ul.run/i/48f9dedf6de52877d8fda310a310781d.avif)<!-- screenshot -->
 
 {% include "macros/platform-plan-comparison.md" %}
 
@@ -34,16 +34,17 @@ Get started at no cost:
 - 3 concurrent cloud training jobs
 - 3 cloud deployments
 - 100 GB storage · 10 GB dataset upload limit
-- Model export to all 24 formats
+- Model export to all 26 formats
 - Manual, SAM 3.1, and YOLO Smart annotation
+- [Ultralytics VLM](../data/annotation.md#ultralytics-vlm1) auto-annotation, free for a limited time
 - 24 cloud GPU types including 5090, H100 & H200
 - Community support
 
 !!! tip "Company Email Bonus"
 
-    Sign up with a company email address (not gmail.com, outlook.com, and similar consumer domains), or later change your
-    account email to one and confirm it, to top your signup credit up from $5 to $25. The bonus is granted once per
-    account — change the address in [`Settings > Profile`](settings.md#email).
+    Verify a company email at signup or change your email in [`Settings > Profile`](settings.md#email) and confirm it.
+    The one-time $20 bonus increases your signup credit from $5 to $25. Signup credit does not expire.
+    Consumer email domains such as gmail.com and outlook.com do not qualify for the bonus.
 
 ### Pro Plan
 
@@ -89,8 +90,6 @@ Credits are the currency for Platform compute services.
 
 View your balance in `Settings > Billing`:
 
-![Ultralytics Platform Settings Billing Tab Credit Balance With Topup Button](https://cdn.ul.run/i/8974d3885fc14ad3f9cac4e95e816145.avif)<!-- screenshot -->
-
 | Balance Type  | Description                           |
 | ------------- | ------------------------------------- |
 | **Available** | Credits available for compute charges |
@@ -111,9 +110,8 @@ Credits are consumed by:
 
 !!! note "Monthly Credits Don't Roll Over"
 
-    Pro monthly grants are use-it-or-lose-it. At each billing cycle boundary — and when a Pro plan ends — any unused
-    portion of the grants issued that cycle is removed with a **Credits Expired** transaction. Credits you purchased
-    yourself are never expired.
+    At the end of each billing cycle or when your Pro plan ends, unused monthly grants appear as a
+    **Credits Expired** transaction. Purchased credits do not expire.
 
 ## Add Credits
 
@@ -224,9 +222,7 @@ Cloud training costs depend on [GPU selection](https://www.ultralytics.com/blog/
 
 {% include "macros/platform-gpu-table.md" %}
 
-B200 and B300 GPUs require a [Pro or Enterprise plan](#plans). All other GPUs are available on all plans.
-
-See [Cloud Training](../train/cloud-training.md) for complete GPU options.
+Compare [plans](#plans) or see [Cloud Training](../train/cloud-training.md) for GPU selection and availability.
 
 ### Cost Calculation
 
@@ -269,8 +265,9 @@ After upgrading:
 ### Renewals
 
 Ultralytics bills the Pro plan directly from your saved payment method. At the end of each billing period,
-your default payment method is charged for the seats currently in use. If the charge fails, you're emailed, and the
-platform retries on the following days — after three failed attempts the workspace is downgraded to Free.
+your default payment method is charged for the seats currently in use. If the charge fails, you're emailed, the
+**Billing** and **Teams** settings show a **Payment failed** banner, and the platform retries every third day. After three
+failed attempts, the workspace is downgraded to Free.
 
 ### Cancel Pro
 
@@ -378,9 +375,8 @@ Validation or launch failures before cloud compute starts have no GPU usage char
 
 ### Do my monthly Pro credits roll over?
 
-No. Each billing cycle boundary expires whatever is left of that cycle's $30/seat grants before issuing the next one,
-recorded as a **Credits Expired** transaction. Credits you bought with a top-up are never expired, so a balance made up
-of purchased credits carries over indefinitely.
+No. Unused Pro grants expire at the end of each billing cycle or when your Pro plan ends. You keep your
+[signup credit](#free-plan) and purchased credits.
 
 ### What happens when I add a team member mid-cycle?
 

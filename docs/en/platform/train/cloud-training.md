@@ -24,7 +24,7 @@ flowchart TD
 
 Click **New Model** from a project or dataset you can edit. To start from another workspace's public dataset page, [clone the dataset](../data/datasets.md#clone-dataset) and open the copy. The training dialog has two tabs: **Cloud Training** and **Local Training**. When the selected dataset lives on an [On Premise](../integrations/on-premise.md) host, the first tab becomes **On Premise** and the Local Training tab is hidden — that dataset can only be trained on its own host, which requires an Enterprise plan and a connected, online worker.
 
-![Ultralytics Platform Training Dialog Cloud Tab](https://cdn.ul.run/i/6ca4d4aa87bf818d83393422aa9f36dc.avif)<!-- screenshot -->
+![Ultralytics Platform Training Dialog Cloud Tab](https://cdn.ul.run/i/07fc29bc577897fc405d0dcd1974f9c8.avif)<!-- screenshot -->
 
 The dialog remembers the base model and any non-default parameters it held when you last closed it, per dataset task and workspace in the current browser, and restores them the next time you open it for that task. The GPU selection is not remembered, and **Retry Training** on a failed run restores that run's own arguments instead.
 
@@ -109,12 +109,12 @@ Training augmentation is on by default: every run applies the **Image Augmentati
     For small datasets (<1000 images), increase [data augmentation](https://www.ultralytics.com/glossary/data-augmentation) to reduce [overfitting](https://www.ultralytics.com/glossary/overfitting):
 
     ```yaml
-    mosaic: 1.0       # Keep mosaic on
-    mixup: 0.3        # Add mixup blending
-    copy_paste: 0.3   # Add copy-paste (segment, semantic, OBB)
-    fliplr: 0.5       # Horizontal flip
-    degrees: 10.0     # Slight rotation
-    scale: 0.9        # Aggressive scaling
+    mosaic: 1.0 # Keep mosaic on
+    mixup: 0.3 # Add mixup blending
+    copy_paste: 0.3 # Add copy-paste (segment, semantic, OBB)
+    fliplr: 0.5 # Horizontal flip
+    degrees: 10.0 # Slight rotation
+    scale: 0.9 # Aggressive scaling
     ```
 
 ### Save Dataset Version (Optional)
@@ -131,7 +131,7 @@ This preserves the data used for the run even if you later add or remove images,
 
 [Choose your GPU](https://www.ultralytics.com/blog/how-to-pick-a-cloud-gpu-for-vision-ai-training-on-ultralytics-platform) from Ultralytics Cloud:
 
-![Ultralytics Platform Training Dialog Gpu Selector And Cost](https://cdn.ul.run/i/6ca4d4aa87bf818d83393422aa9f36dc.avif)<!-- screenshot -->
+![Ultralytics Platform Training Dialog Gpu Selector And Cost](https://cdn.ul.run/i/27a0f658d6498820e39ad71600dc7b10.avif)<!-- screenshot -->
 
 {% include "macros/platform-gpu-table.md" %}
 
@@ -147,10 +147,13 @@ The dialog shows your current **balance** and a **Top Up** button. The cost card
 
 !!! tip "Live Capacity and Automatic Failover"
 
-    The GPU picker reflects live cloud stock, so options that are out of capacity are marked. If a job still cannot be
-    placed on the GPU you picked, the Platform reports the shortage and switches your selection to the closest
-    available GPU — matching VRAM first, then speed, then price — and tells you the new VRAM and hourly rate so you
-    can start immediately or choose differently.
+    The GPU picker reflects live cloud stock and refreshes it every 30 seconds while the **Cloud Training** tab is
+    open, without changing your selection. GPUs with no stock can't be selected and show **Unavailable** (on the
+    Free plan, Pro-only GPUs show their Pro badge instead); others may show **Low availability** or **Availability
+    unknown**. If your selected GPU runs out, pick another to start. If a job still cannot be placed on the GPU you
+    picked, the Platform reports the shortage and switches your selection to the closest available GPU — matching
+    VRAM first, then speed, then price — and tells you the new VRAM and hourly rate so you can start immediately or
+    choose differently.
 
 !!! tip "Free GPU Upgrades"
 
@@ -193,7 +196,7 @@ To receive the completed and failed results without keeping this page open, conn
 
     New accounts receive signup credits — $5 for personal emails and $25 for company emails. [Check your balance](../account/billing.md) in Settings > Billing.
 
-![Ultralytics Platform Training Progress With Charts](https://cdn.ul.run/i/81d957c08a1df12d2e03cc25b20e39ad.avif)<!-- screenshot -->
+![Ultralytics Platform Training Progress With Charts](https://cdn.ul.run/i/eb0c46fab0c62361eb3c3e25eb5a2829.avif)<!-- screenshot -->
 
 ## Monitor Training
 
@@ -248,7 +251,7 @@ Train on your own hardware while streaming metrics to the platform.
 
 !!! warning "Package Version Requirement"
 
-    Platform integration requires **Python>=3.11** and **ultralytics>=8.4.120**. Lower versions will not work with Platform.
+    Platform integration requires **Python>=3.11** and **ultralytics>=8.4.233**. Lower versions will not work with Platform.
 
     ```bash
     pip install -U ultralytics
@@ -266,7 +269,7 @@ yolo login YOUR_API_KEY
 
 Or set the `ULTRALYTICS_API_KEY` environment variable for the current terminal session, with the [command for your shell](../account/api-keys.md#environment-variable) (`export` on Linux and macOS, `$env:` in PowerShell, `set` in Command Prompt).
 
-The **Local Training** tab's command starts with the Linux/macOS `export` line, which PowerShell and Command Prompt don't recognize. On Windows, run `yolo login` first, then paste only the `yolo train` line into PowerShell; Command Prompt doesn't understand the single quotes the command puts around values with spaces or brackets.
+The **Local Training** tab's command starts with this `yolo login` line. Paste both lines into a Linux or macOS terminal, or into PowerShell on Windows; Command Prompt doesn't understand the single quotes the command puts around values with spaces or brackets.
 
 ### Train with Streaming
 
@@ -298,6 +301,8 @@ directory, such as `/home/me/runs` or `C:\runs\detect`, the run still saves ther
 Platform project is named after its last folder (`runs`, `detect`) instead of the whole path.
 
 The **Local Training** tab in the training dialog shows a pre-configured command with your API key, selected parameters, and advanced arguments included.
+
+![Ultralytics Platform Training Dialog Local Training Tab](https://cdn.ul.run/i/dfa9ce49f890cc9797a19170ec6ff4bc.avif)<!-- screenshot -->
 
 ### Resume Remote Training
 
@@ -408,8 +413,6 @@ Cloud training is paid from your Platform credit balance.
 ### View Training Costs
 
 Before starting a cloud job, the training dialog shows your current credit balance and estimates the job duration and cost from the selected model, dataset, epochs, image size, and GPU. The estimate is informational; actual usage is charged for the GPU time consumed. Afterward, review the resulting credit transaction in **Settings > Billing**.
-
-![Ultralytics Platform Training Billing Details](https://cdn.ul.run/i/ccbaa7f54ba287179c50235bcbcf656f.avif)<!-- screenshot -->
 
 ## Training Tips
 
@@ -606,7 +609,7 @@ To manage costs:
 
 ### Can I use custom training arguments?
 
-Yes, expand the **Advanced Settings** section in the training dialog to access a YAML editor with 50+ configurable parameters. Non-default values are included in both cloud and local training commands.
+Yes, expand the **Advanced Settings** section in the training dialog to access a YAML editor with 50+ configurable parameters. Non-default values are included in both cloud and local training commands. You can also add `classes`, or `distill_model` and `dis` for [knowledge distillation from a teacher model](../../guides/knowledge-distillation.md#distill-on-ultralytics-platform-cloud-training). The editor ignores any other argument it doesn't list, such as `tile`.
 
 The YAML editor also supports **importing configurations from previous training runs**:
 
@@ -614,7 +617,7 @@ The YAML editor also supports **importing configurations from previous training 
 - **Paste YAML or JSON**: Paste any valid YAML or JSON training configuration into the editor. Parameters are validated automatically, with out-of-range values clamped and warnings displayed.
 - **Drag and drop files**: Drag a `.yaml` or `.json` file directly into the editor to import its parameters.
 
-![Ultralytics Platform Training Dialog Copy Training Config JSON](https://cdn.ul.run/i/32b357ab7dd804a177ee122a622bd83c.avif)<!-- screenshot -->
+![Ultralytics Platform Training Dialog Copy Training Config JSON](https://cdn.ul.run/i/5fdc00bf2960600f89fbd53bfae1d1ea.avif)<!-- screenshot -->
 
 This makes it easy to reproduce or iterate on previous training configurations without manually re-entering each parameter.
 

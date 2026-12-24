@@ -6,7 +6,7 @@ from functools import partial
 
 import torch
 
-from ultralytics.cfg import TASKS
+from ultralytics.cfg import TASKS, TRACK_TASKS
 from ultralytics.engine.results import Boxes
 from ultralytics.utils import MACOS_VERSION, YAML, IterableSimpleNamespace
 from ultralytics.utils.checks import check_version, check_yaml
@@ -53,9 +53,8 @@ def on_predict_start(predictor: object, persist: bool = False) -> None:
     predictor._prepared_tracker_motion = None
     if predictor.args.mode != "track":
         return
-    trackable = ("detect", "segment", "pose", "obb")  # tasks whose results carry boxes, in canonical order
-    if (task := predictor.args.task) in TASKS and task not in trackable:  # unknown third-party tasks are left alone
-        raise ValueError(f"❌ Task '{task}' doesn't support 'mode=track', valid tasks are {', '.join(trackable)}")
+    if (task := predictor.args.task) in TASKS and task not in TRACK_TASKS:  # unknown third-party tasks are left alone
+        raise ValueError(f"❌ Task '{task}' doesn't support 'mode=track', valid tasks are {', '.join(TRACK_TASKS)}")
 
     needed = predictor.dataset.bs if predictor.dataset.mode == "stream" else 1  # non-stream reuses one tracker
     if persist and len(getattr(predictor, "trackers", ())) >= needed:
@@ -74,6 +73,7 @@ def on_predict_start(predictor: object, persist: bool = False) -> None:
         predictor.postprocess = predictor._orig_postprocess
         del predictor._orig_postprocess
     spatial = cfg.tracker_type == "ultralytics-tracker"
+    predictor._embed = None  # Detect feature maps for `BasePredictor.inference` to request from the model
     if (
         (spatial or cfg.tracker_type in {"botsort", "tracktrack", "deepocsort"})
         and cfg.with_reid
@@ -82,32 +82,32 @@ def on_predict_start(predictor: object, persist: bool = False) -> None:
         from ultralytics.nn.modules.head import Detect
 
         head = getattr(predictor.model.model, "model", [None])[-1] if predictor.model.format == "pt" else None
+        if isinstance(head, Detect) and (spatial or not (head.end2end or hasattr(head, "lrpc"))):
+            predictor._embed = 1 if spatial else head.nl  # the finest Detect map, or every level
+        elif spatial:  # exports bake `embed` in
+            predictor._embed = predictor.model.metadata.get("args", {}).get("embed")
         if spatial and predictor.device.type == "mps" and not (TORCH_2_1 and check_version(MACOS_VERSION, "13.2")):
-            head = None  # Older MPS runtimes lack device bilinear grid sampling.
-        if not isinstance(head, Detect) or (not spatial and (head.end2end or hasattr(head, "lrpc"))):
+            predictor._embed = None  # Older MPS runtimes lack device bilinear grid sampling.
+        if not predictor._embed:
             if not spatial:
                 cfg.model = "yolo26n-cls.pt"
         else:
-            level = int(head.stride.argmin()) if spatial else None
 
-            def pre_hook(module, input):
-                if predictor.args.mode == "track":
-                    if level is None:
-                        predictor._feats = input[0][: module.nl]  # forward mutates the head inputs
-                    elif predictor._feats is None:  # augmented inference starts with the unmodified input
-                        predictor._feats = input[0][level]
-                        if job := getattr(predictor, "_camera_job", None):
-                            # Backbone kernels can continue while the CPU prepares the motion prior.
-                            predictor._camera_job = None
-                            image, camera, future = job
-                            # Overlap the next estimate with preprocessing only while the GPU waits for the CPU.
-                            predictor._cpu_bound = torch.cuda.current_stream(predictor.device).query()
-                            warp = future.result() if future else camera._apply_retained_sparseoptflow(image)
-                            dt = _frame_dt(predictor.dataset, 0)
-                            motion_prior = predictor.trackers[0]._prepare_motion(warp, dt)
-                            predictor._prepared_tracker_motion = (image, warp, camera, dt, motion_prior)
+            def hook(module, input, output):
+                if predictor.args.mode == "track" and module.feats:
+                    predictor._feats = module.feats[0] if spatial else module.feats
+                    if job := getattr(predictor, "_camera_job", None):
+                        # Model kernels can continue while the CPU prepares the motion prior.
+                        predictor._camera_job = None
+                        image, camera, future = job
+                        # Overlap the next estimate with preprocessing only while the GPU waits for the CPU.
+                        predictor._cpu_bound = torch.cuda.current_stream(predictor.device).query()
+                        warp = future.result() if future else camera._apply_retained_sparseoptflow(image)
+                        dt = _frame_dt(predictor.dataset, 0)
+                        motion_prior = predictor.trackers[0]._prepare_motion(warp, dt)
+                        predictor._prepared_tracker_motion = (image, warp, camera, dt, motion_prior)
 
-            predictor._hook = head.register_forward_pre_hook(pre_hook)
+            predictor._hook = predictor.model.register_forward_hook(hook)
             if spatial and predictor.device.type == "cuda":
                 predictor._tracker_pool = ThreadPoolExecutor(max_workers=1)
                 predictor._cpu_bound = True
@@ -139,7 +139,7 @@ def _frame_dt(dataset, i):
     fps = fps[i] if isinstance(fps, (list, tuple)) else fps
     steps = getattr(dataset, "frame_steps", None)
     stride = steps[i] if steps is not None else getattr(dataset, "vid_stride", 1)
-    return stride / (fps if fps and 0 < fps < 1000 else 30)
+    return (1 if dataset.mode == "image" else stride) / (fps if fps and 0 < fps < 1000 else 30)
 
 
 def on_predict_postprocess_end(predictor: object, persist: bool = False) -> None:
@@ -159,7 +159,7 @@ def on_predict_postprocess_end(predictor: object, persist: bool = False) -> None
         return
     prepared_camera = getattr(predictor, "_prepared_tracker_motion", None)
     predictor._prepared_tracker_motion = None
-    is_obb = predictor.args.task == "obb"
+    is_obb = predictor.args.task in {"obb", "ocr"}
     is_stream = predictor.dataset.mode == "stream"
 
     tracker_cls = type(predictor.trackers[0])
@@ -175,8 +175,15 @@ def on_predict_postprocess_end(predictor: object, persist: bool = False) -> None
             predictor.vid_path[i if is_stream else 0] = vid_path
 
         src = result.obb if is_obb else result.boxes
-        feats = getattr(result, "feats", None)
         is_ultralytics = isinstance(tracker, UltralyticsTracker)
+        if is_ultralytics and not persist and predictor.dataset.mode == "image":
+            # Independent images have no track history. Keep every requested detection, including weaker ones.
+            keep = src.conf > predictor.args.conf
+            if predictor.args.classes is not None:
+                keep &= (src.cls[:, None] == src.cls.new_tensor(predictor.args.classes)).any(1)
+            predictor.results[i] = result[keep]
+            continue
+        feats = getattr(result, "feats", None)
         ultralytics_boxes = is_ultralytics and not is_obb
         if (
             ultralytics_boxes
@@ -198,6 +205,10 @@ def on_predict_postprocess_end(predictor: object, persist: bool = False) -> None
             kwargs["dets_del"] = dets_del_list[i]
         if is_ultralytics:
             kwargs["dt"] = _frame_dt(predictor.dataset, i)
+            kwargs["classes"] = predictor.args.classes
+            kwargs["conf_thresh"] = predictor.args.conf
+            if (raw := vars(result).pop("_candidates", None)) is not None:
+                kwargs["candidates"] = (*raw, predictor.args.iou, predictor.args.max_det)
             if prepared_camera is not None and prepared_camera[0] is result.orig_img:
                 kwargs["camera_warp"] = prepared_camera[1]
                 if kwargs["dt"] == prepared_camera[3]:
@@ -206,11 +217,7 @@ def on_predict_postprocess_end(predictor: object, persist: bool = False) -> None
         if "camera_warp" in kwargs:
             tracker.camera = prepared_camera[2]
         if len(tracks) == 0:
-            if is_ultralytics:
-                # Preserve detections when independent images cannot accumulate confirmation history.
-                still = not persist and predictor.dataset.mode == "image"
-                predictor.results[i] = result[src.conf > predictor.args.conf] if still else result[:0]
-            elif any(not t.is_activated for t in tracker.tracked_stracks):
+            if is_ultralytics or any(not t.is_activated for t in tracker.tracked_stracks):
                 predictor.results[i] = result[:0]
             continue
         if ultralytics_boxes and all(key == "boxes" or getattr(result, key) is None for key in result._keys):
